@@ -83,6 +83,13 @@ describe('склад шоурума', () => {
     assert.match(out.text, /Бомбер;M;Хаки;35900;3/);
     assert.match(out.text, /'=HYPERLINK/);
   });
+  test('импорт: строки, скопированные из Excel (табуляция), без заголовков, пустой остаток не обнуляет', async () => {
+    const r = await S.call('POST', '/api/admin/shop/import', { csv: 'Куртки\tБомбер\tM\tХаки\t36900\t\nКуртки\tБомбер\tS\tХаки\t36900\t4' }, A);
+    assert.equal(r.status, 200); assert.equal(r.json.variants, 1); assert.equal(r.json.counted, 1);
+    const out = (await S.call('GET', '/api/admin/shop/stock.csv', undefined, A)).text;
+    assert.match(out, /Бомбер;M;Хаки;36900;3/, 'цена обновилась, остаток M остался 3');
+    assert.match(out, /Бомбер;S;Хаки;36900;4/);
+  });
   test('без входа владельца склад закрыт', async () => {
     assert.equal((await S.call('GET', '/api/admin/shop/products')).status, 401);
     assert.equal((await S.call('POST', '/api/admin/shop/stock', { variantId: 1, reason: 'receive', qty: 100 })).status, 401);

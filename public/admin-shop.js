@@ -273,13 +273,21 @@
     const el = $('#view-simport');
     el.innerHTML = `<div class="grid" style="margin-top:0">
       <div class="card"><h2>${t('sa.i.title')}</h2>
-        <div class="hintbox">${t('sa.i.how')}<br><code>Раздел;Название;Размер;Цвет;Цена;Остаток</code><br><code>Куртки;Бомбер;M;Хаки;35900;3</code></div>
-        <div class="fgrid" style="grid-template-columns:1fr;margin-top:12px"><label>${t('sa.i.file')}<input type="file" id="impFile" accept=".csv,text/csv,text/plain"></label>
-        <label>${t('sa.i.orpaste')}<textarea id="impText" style="min-height:120px" placeholder="Раздел;Название;Размер;Цвет;Цена;Остаток"></textarea></label></div>
+        <div class="hintbox"><ol class="steps"><li>${t('sa.i.s1')}</li><li>${t('sa.i.s2')}</li><li>${t('sa.i.s3')}</li></ol></div>
+        <div class="tw" style="margin-top:12px"><table class="t sample"><thead><tr>${['cat', 'name', 'size', 'color', 'price', 'stock'].map(k => `<th>${t('sa.i.c.' + k)}</th>`).join('')}</tr></thead>
+          <tbody><tr><td>Куртки</td><td>Бомбер</td><td>M</td><td>Хаки</td><td>35900</td><td>3</td></tr>
+          <tr class="what">${['cat', 'name', 'size', 'color', 'price', 'stock'].map(k => `<td>${t('sa.i.d.' + k)}</td>`).join('')}</tr></tbody></table></div>
+        <ul class="rules">${['r1', 'r2', 'r3', 'r4'].map(k => `<li>${t('sa.i.' + k)}</li>`).join('')}</ul>
+        <button class="btn sec" id="impSample" style="margin-top:4px">${t('sa.i.sample')}</button>
+        <div class="fgrid" style="grid-template-columns:1fr;margin-top:16px">
+          <div class="field"><span class="flabel">${t('sa.i.file')}</span>
+            <div class="filepick"><label class="btn sec">${t('sa.i.pick')}<input type="file" id="impFile" accept=".csv,text/csv,text/plain"></label><span id="impName" class="empty">${t('sa.i.nofile')}</span></div></div>
+          <label>${t('sa.i.orpaste')}<textarea id="impText" style="min-height:120px" placeholder="Раздел;Название;Размер;Цвет;Цена;Остаток&#10;Куртки;Бомбер;M;Хаки;35900;3"></textarea></label></div>
         <p class="err" id="impErr"></p><div id="impOk"></div>
         <button class="btn" id="impGo">${ic('rotate-ccw')} ${t('sa.i.go')}</button></div>
       <div class="card"><h2>${t('sa.e.title')}</h2><p class="empty" style="margin-bottom:12px">${t('sa.e.hint')}</p>
-        <div class="acts"><button class="btn" data-dl="stock">${t('sa.e.stock')}</button><button class="btn sec" data-dl="sales">${t('sa.e.sales')}</button></div></div></div>`;
+        <div class="dlrow"><button class="btn" data-dl="stock">${t('sa.e.stock')}</button><p>${t('sa.e.stockd')}</p></div>
+        <div class="dlrow"><button class="btn sec" data-dl="sales">${t('sa.e.sales')}</button><p>${t('sa.e.salesd')}</p></div></div></div>`;
     $('#impFile').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       const buf = await f.arrayBuffer();
@@ -287,8 +295,18 @@
       let text = new TextDecoder('utf-8').decode(buf);
       if (text.includes('�')) text = new TextDecoder('windows-1251').decode(buf);
       $('#impText').value = text;
+      const n = text.split(/\r?\n/).filter(s => s.trim()).length;
+      $('#impName').className = 'okmsg';
+      $('#impName').innerHTML = `${ic('check')} ${esc(f.name)}: ${t('sa.i.picked', { n })}`;
     };
     el.onclick = async e => {
+      if (e.target.closest('#impSample')) {
+        // образец открывается в Excel: «;» и BOM, чтобы кириллица не превратилась в кракозябры
+        const csv = '﻿' + ['Раздел;Название;Размер;Цвет;Цена;Остаток', 'Куртки;Бомбер;S;Хаки;35900;2', 'Куртки;Бомбер;M;Хаки;35900;3', 'Платья;Платье миди;42;Чёрный;28500;1'].join('\r\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+        a.download = 'alpha-showroom-obrazec.csv'; document.body.appendChild(a); a.click(); a.remove();
+        return;
+      }
       if (e.target.closest('#impGo')) {
         $('#impErr').textContent = ''; $('#impOk').innerHTML = '';
         try {
