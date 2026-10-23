@@ -1,0 +1,13 @@
+node_modules
+data/orders.json
+data/alpha.db
+data/alpha.db-wal
+data/alpha.db-shm
+.env
+.claude/
+*.zip
+.verify-data/
+
+# локальное: заметки для Claude, скриншоты проверок
+CLAUDE.md
+.playwright-mcp/

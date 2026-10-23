@@ -1,0 +1,33 @@
+# Выкладка на Render.com: New -> Blueprint -> выбрать репозиторий. Платформа сама прочитает этот файл.
+# Сейчас настроен БЕСПЛАТНЫЙ вариант для показа клиенту.
+# Заказы на бесплатном плане не сохраняются после перезапуска. Для боевой работы:
+#   1) поставьте plan: starter
+#   2) раскомментируйте блок disk ниже
+services:
+  - type: web
+    name: alpha-coffee-demo
+    runtime: docker
+    plan: free
+    region: frankfurt     # ближе к Казахстану, чем США
+    healthCheckPath: /healthz
+    # disk:
+    #   name: orders
+    #   mountPath: /data
+    #   sizeGB: 1
+    envVars:
+      - key: STAFF_PIN
+        sync: false          # PIN менеджера для первого входа (не 1234). Бариста с личными PIN владелец заводит в аналитике
+      - key: ADMIN_PIN
+        sync: false          # введите свой PIN для владельца (не 0000 и не такой же, как STAFF_PIN)
+      - key: PAYMENT_PROVIDER
+        value: mock          # демо-оплата. На боевом: имя провайдера, например kaspi, или none
+      - key: SMS_PROVIDER
+        value: demo          # демо: код входа показывается на странице. На боевом: имя провайдера
+      - key: ALLOW_DEMO
+        value: "1"           # разрешает демо-оплату и демо-SMS для показа клиенту. На боевом УДАЛИТЕ эту строку
+      - key: BACKUP_GITHUB_REPO
+        sync: false          # куда складывать копии данных: ваш-логин/alpha-backups (приватный репозиторий)
+      - key: BACKUP_GITHUB_TOKEN
+        sync: false          # токен GitHub с правом записи в этот репозиторий (см. README)
+      - key: BASE_URL
+        sync: false          # адрес сайта, который выдаст Render, потом ваш домен (можно оставить пустым)

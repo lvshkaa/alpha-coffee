@@ -1,0 +1,11 @@
+node_modules
+.git
+.claude
+.verify-data
+test
+*.zip
+data/alpha.db*
+data/orders.json
+.env
+.playwright-mcp
+CLAUDE.md

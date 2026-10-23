@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "ALPHA Coffee",
+  "short_name": "Alpha",
+  "description": "Меню, заказ с самовывозом, статус заказа и клуб ALPHA Coffee в Петропавловске",
+  "lang": "ru",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5eee6",
+  "theme_color": "#5a1520",
+  "categories": ["food", "lifestyle"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Меню", "short_name": "Меню", "url": "/?source=pwa#menu", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Alpha Club", "short_name": "Клуб", "url": "/?source=pwa&club=1", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

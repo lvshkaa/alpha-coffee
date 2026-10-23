@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru" data-title="pm.title">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Оплата заказа — Alpha</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--serif:'Cormorant Garamond',Georgia,serif;--sans:'Montserrat',system-ui,sans-serif}
+html{font-variant-numeric:lining-nums}
+
+:root{--cream:#f5eee6;--paper:#fffbf7;--espresso:#1f0d10;--brown:#5c2a2f;--caramel:#8e1f2f;--muted:#8b7471;--line:#e6d6cc}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--cream);color:var(--espresso);min-height:100vh;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);padding:24px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:26px;padding:32px 28px;width:min(420px,100%);box-shadow:0 20px 60px rgba(92,42,47,.12);text-align:center}
+.demo{display:inline-block;background:#f3e9e7;color:#6e3a44;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:5px 12px;border-radius:999px;margin-bottom:16px}
+h1{font-family:var(--serif);font-size:1.7rem;margin-bottom:4px}
+.sum{font-family:var(--serif);font-size:2.6rem;font-weight:700;margin:6px 0 18px}
+.sub{color:var(--muted);font-size:.9rem}
+.safe{display:grid;gap:10px;text-align:left;background:var(--cream);border-radius:16px;padding:14px 16px;margin-bottom:18px;font-size:.88rem;font-weight:600;color:var(--brown)}
+.safe div{display:flex;gap:10px;align-items:flex-start}
+.safe .ic{color:#40691f;flex:none;margin-top:1px}
+button.pay{width:100%;padding:16px;border:none;border-radius:999px;background:var(--espresso);color:var(--cream);font:inherit;font-weight:800;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+button.pay[disabled]{opacity:.6}
+.note{margin-top:16px;font-size:.76rem;color:var(--muted)}
+.err{color:#9e1f33;font-weight:700;font-size:.85rem;margin-top:10px;min-height:1em}
+.lang{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden;background:var(--paper);float:right}
+.lang button{border:none;background:none;font:inherit;font-weight:800;font-size:.7rem;padding:6px 9px;color:var(--muted);cursor:pointer}
+.lang button.on{background:var(--espresso);color:var(--cream)}
+.ic{width:1.15em;height:1.15em}
+</style>
+</head>
+<body>
+<!-- Демо-шлюз: в боевой версии этой страницы нет, гость сразу уходит в Kaspi по ссылке от провайдера (payments/kaspi.js). Данные карты здесь не спрашиваем никогда. -->
+<div class="card">
+  <div class="lang"></div>
+  <span class="demo" data-i18n="pm.demo">Демо-оплата</span>
+  <h1 data-i18n="pm.h1">Оплата заказа</h1>
+  <div class="sub" id="where">ALPHA Coffee</div>
+  <div class="sum" id="sum">…</div>
+  <div class="safe">
+    <div><span data-ic="shield-check"></span><span data-i18n="pm.safe1">Мы не спрашиваем данные карты: оплата проходит в вашем приложении Kaspi.</span></div>
+    <div><span data-ic="check"></span><span data-i18n="pm.safe2">Чек об оплате сохранится в Kaspi, в истории платежей.</span></div>
+  </div>
+  <form id="f">
+    <button class="pay" id="btn" data-i18n="pm.pay">Перейти в Kaspi</button>
+    <div class="err" id="err"></div>
+  </form>
+  <div class="note" data-i18n="pm.note">Демонстрация: деньги не списываются. В рабочей версии кнопка сразу откроет Kaspi с суммой заказа.</div>
+</div>
+<script src="icons.js"></script>
+<script src="i18n.js"></script>
+<script src="/pay-mock.js"></script>
+</body>
+</html>

@@ -1,0 +1,585 @@
+{
+  "categories": [
+    {
+      "id": "fall",
+      "name": "Осень в Alpha",
+      "name_kk": "Alpha-дағы күз",
+      "name_en": "Autumn in Alpha",
+      "items": [
+        {
+          "id": "pumpkin-latte",
+          "name": "Латте в тыкве",
+          "name_kk": "Асқабақтағы латте",
+          "name_en": "Latte in a Pumpkin",
+          "variants": [
+            {
+              "label": "0,3",
+              "price": 1890
+            }
+          ],
+          "star": true,
+          "desc": "тот самый латте прямо в тыкве",
+          "desc_kk": "асқабақтың ішіндегі әйгілі латте",
+          "desc_en": "the famous latte served in a pumpkin"
+        },
+        {
+          "id": "pumpkin-raf",
+          "name": "Тыквенный раф",
+          "name_kk": "Асқабақ раф",
+          "name_en": "Pumpkin Raf",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1690
+            }
+          ],
+          "desc": "тыква · пряности · сливки",
+          "desc_kk": "асқабақ · дәмдеуіштер · кілегей",
+          "desc_en": "pumpkin · spices · cream"
+        },
+        {
+          "id": "cherry-spice",
+          "name": "Пряная вишня",
+          "name_kk": "Дәмді шие",
+          "name_en": "Spiced Cherry",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1690
+            }
+          ],
+          "desc": "вишня · корица · бадьян",
+          "desc_kk": "шие · даршын · жұлдызша анис",
+          "desc_en": "cherry · cinnamon · star anise"
+        }
+      ]
+    },
+    {
+      "id": "coffee",
+      "name": "Кофе по крепости",
+      "name_kk": "Күштілігі бойынша кофе",
+      "name_en": "Coffee by strength",
+      "items": [
+        {
+          "id": "espresso",
+          "name": "Эспрессо",
+          "name_kk": "Эспрессо",
+          "name_en": "Espresso",
+          "variants": [
+            {
+              "label": "30 мл",
+              "price": 700
+            }
+          ],
+          "desc": "самый крепкий",
+          "desc_kk": "ең күшті",
+          "desc_en": "the strongest"
+        },
+        {
+          "id": "americano",
+          "name": "Американо",
+          "name_kk": "Американо",
+          "name_en": "Americano",
+          "variants": [
+            {
+              "label": "0,3",
+              "price": 900
+            },
+            {
+              "label": "0,4",
+              "price": 1100
+            }
+          ]
+        },
+        {
+          "id": "flatwhite",
+          "name": "Флэт уайт",
+          "name_kk": "Флэт уайт",
+          "name_en": "Flat White",
+          "variants": [
+            {
+              "label": "0,25",
+              "price": 1250
+            }
+          ]
+        },
+        {
+          "id": "cappuccino",
+          "name": "Капучино",
+          "name_kk": "Капучино",
+          "name_en": "Cappuccino",
+          "variants": [
+            {
+              "label": "0,3",
+              "price": 1150
+            },
+            {
+              "label": "0,4",
+              "price": 1290
+            }
+          ]
+        },
+        {
+          "id": "latte",
+          "name": "Латте",
+          "name_kk": "Латте",
+          "name_en": "Latte",
+          "variants": [
+            {
+              "label": "0,3",
+              "price": 1150
+            },
+            {
+              "label": "0,4",
+              "price": 1290
+            }
+          ]
+        },
+        {
+          "id": "raf",
+          "name": "Раф",
+          "name_kk": "Раф",
+          "name_en": "Raf",
+          "variants": [
+            {
+              "label": "0,3",
+              "price": 1350
+            },
+            {
+              "label": "0,4",
+              "price": 1490
+            }
+          ],
+          "desc": "самый мягкий",
+          "desc_kk": "ең жұмсақ",
+          "desc_en": "the softest"
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "name": "Авторские",
+      "name_kk": "Авторлық",
+      "name_en": "Signature",
+      "items": [
+        {
+          "id": "alpha-latte",
+          "name": "Alpha латте",
+          "name_kk": "Alpha латте",
+          "name_en": "Alpha Latte",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1590
+            }
+          ],
+          "star": true,
+          "desc": "халва · солёная карамель",
+          "desc_kk": "халуа · тұздалған карамель",
+          "desc_en": "halva · salted caramel"
+        },
+        {
+          "id": "lavender-raf",
+          "name": "Лавандовый раф",
+          "name_kk": "Лаванда раф",
+          "name_en": "Lavender Raf",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1590
+            }
+          ],
+          "desc": "лаванда · ваниль · сливки",
+          "desc_kk": "лаванда · ваниль · кілегей",
+          "desc_en": "lavender · vanilla · cream"
+        },
+        {
+          "id": "rose-cappuccino",
+          "name": "Розовый капучино",
+          "name_kk": "Раушан капучино",
+          "name_en": "Rose Cappuccino",
+          "variants": [
+            {
+              "label": "0,3",
+              "price": 1490
+            }
+          ],
+          "desc": "роза · личи",
+          "desc_kk": "раушан · личи",
+          "desc_en": "rose · lychee"
+        },
+        {
+          "id": "strawberry-matcha",
+          "name": "Клубничная матча",
+          "name_kk": "Құлпынай матча",
+          "name_en": "Strawberry Matcha",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1690
+            }
+          ],
+          "desc": "матча · клубника · молоко",
+          "desc_kk": "матча · құлпынай · сүт",
+          "desc_en": "matcha · strawberry · milk"
+        }
+      ]
+    },
+    {
+      "id": "iced",
+      "name": "Холодный кофе",
+      "name_kk": "Салқын кофе",
+      "name_en": "Iced coffee",
+      "items": [
+        {
+          "id": "iceamericano",
+          "name": "Айс американо",
+          "name_kk": "Айс американо",
+          "name_en": "Iced Americano",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1100
+            }
+          ]
+        },
+        {
+          "id": "icelatte",
+          "name": "Айс латте",
+          "name_kk": "Айс латте",
+          "name_en": "Iced Latte",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1350
+            }
+          ]
+        },
+        {
+          "id": "bumble-orange",
+          "name": "Бамбл апельсин",
+          "name_kk": "Бамбл апельсин",
+          "name_en": "Orange Bumble",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1490
+            }
+          ],
+          "desc": "эспрессо · апельсин · карамель",
+          "desc_kk": "эспрессо · апельсин · карамель",
+          "desc_en": "espresso · orange · caramel"
+        },
+        {
+          "id": "espresso-tonic",
+          "name": "Эспрессо-тоник",
+          "name_kk": "Эспрессо-тоник",
+          "name_en": "Espresso Tonic",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1390
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lemonade",
+      "name": "Наши лимонады",
+      "name_kk": "Біздің лимонадтар",
+      "name_en": "Our lemonades",
+      "items": [
+        {
+          "id": "mojito",
+          "name": "Мохито",
+          "name_kk": "Мохито",
+          "name_en": "Mojito",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1390
+            },
+            {
+              "label": "1 л",
+              "price": 2690
+            }
+          ],
+          "desc": "лайм · мята · содовая",
+          "desc_kk": "лайм · жалбыз · сода",
+          "desc_en": "lime · mint · soda"
+        },
+        {
+          "id": "strawberry-basil",
+          "name": "Клубника × базилик",
+          "name_kk": "Құлпынай × базилик",
+          "name_en": "Strawberry × Basil",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1390
+            },
+            {
+              "label": "1 л",
+              "price": 2690
+            }
+          ]
+        },
+        {
+          "id": "mango-passion",
+          "name": "Манго × маракуйя",
+          "name_kk": "Манго × маракуйя",
+          "name_en": "Mango × Passion Fruit",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1390
+            },
+            {
+              "label": "1 л",
+              "price": 2690
+            }
+          ]
+        },
+        {
+          "id": "tarragon",
+          "name": "Тархун",
+          "name_kk": "Тархун",
+          "name_en": "Tarragon",
+          "variants": [
+            {
+              "label": "0,4",
+              "price": 1390
+            },
+            {
+              "label": "1 л",
+              "price": 2690
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tea",
+      "name": "Чай",
+      "name_kk": "Шай",
+      "name_en": "Tea",
+      "items": [
+        {
+          "id": "tea-black",
+          "name": "Чёрный чай",
+          "name_kk": "Қара шай",
+          "name_en": "Black Tea",
+          "variants": [
+            {
+              "label": "0,5",
+              "price": 900
+            },
+            {
+              "label": "1 л",
+              "price": 1500
+            }
+          ]
+        },
+        {
+          "id": "tea-green",
+          "name": "Зелёный чай",
+          "name_kk": "Көк шай",
+          "name_en": "Green Tea",
+          "variants": [
+            {
+              "label": "0,5",
+              "price": 900
+            },
+            {
+              "label": "1 л",
+              "price": 1500
+            }
+          ]
+        },
+        {
+          "id": "tea-seabuckthorn",
+          "name": "Облепиха × апельсин",
+          "name_kk": "Шырғанақ × апельсин",
+          "name_en": "Sea Buckthorn × Orange",
+          "variants": [
+            {
+              "label": "0,5",
+              "price": 1390
+            },
+            {
+              "label": "1 л",
+              "price": 2290
+            }
+          ]
+        },
+        {
+          "id": "tea-raspberry",
+          "name": "Малина × мята",
+          "name_kk": "Таңқурай × жалбыз",
+          "name_en": "Raspberry × Mint",
+          "variants": [
+            {
+              "label": "0,5",
+              "price": 1390
+            },
+            {
+              "label": "1 л",
+              "price": 2290
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "noncoffee",
+      "name": "Не кофе",
+      "name_kk": "Кофе емес",
+      "name_en": "Not coffee",
+      "items": [
+        {
+          "id": "cocoa",
+          "name": "Какао",
+          "name_kk": "Какао",
+          "name_en": "Cocoa",
+          "variants": [
+            {
+              "label": "0,3",
+              "price": 1150
+            },
+            {
+              "label": "0,4",
+              "price": 1290
+            }
+          ]
+        },
+        {
+          "id": "hot-chocolate",
+          "name": "Горячий шоколад",
+          "name_kk": "Ыстық шоколад",
+          "name_en": "Hot Chocolate",
+          "variants": [
+            {
+              "label": "0,3",
+              "price": 1490
+            }
+          ]
+        },
+        {
+          "id": "matcha-latte",
+          "name": "Матча латте",
+          "name_kk": "Матча латте",
+          "name_en": "Matcha Latte",
+          "variants": [
+            {
+              "label": "0,3",
+              "price": 1390
+            },
+            {
+              "label": "0,4",
+              "price": 1490
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "food",
+      "name": "Витрина",
+      "name_kk": "Витрина",
+      "name_en": "Pastry case",
+      "items": [
+        {
+          "id": "croissant",
+          "name": "Круассан классический",
+          "name_kk": "Классикалық круассан",
+          "name_en": "Classic Croissant",
+          "variants": [
+            {
+              "label": "",
+              "price": 890
+            }
+          ]
+        },
+        {
+          "id": "croissant-almond",
+          "name": "Круассан с миндалём",
+          "name_kk": "Бадам круассаны",
+          "name_en": "Almond Croissant",
+          "variants": [
+            {
+              "label": "",
+              "price": 1290
+            }
+          ]
+        },
+        {
+          "id": "cheesecake",
+          "name": "Чизкейк Сан-Себастьян",
+          "name_kk": "Сан-Себастьян чизкейкі",
+          "name_en": "San Sebastian Cheesecake",
+          "variants": [
+            {
+              "label": "",
+              "price": 1690
+            }
+          ]
+        },
+        {
+          "id": "honey-cake",
+          "name": "Медовик",
+          "name_kk": "Бал торты",
+          "name_en": "Honey Cake",
+          "variants": [
+            {
+              "label": "",
+              "price": 1490
+            }
+          ]
+        },
+        {
+          "id": "eclair",
+          "name": "Эклер",
+          "name_kk": "Эклер",
+          "name_en": "Éclair",
+          "variants": [
+            {
+              "label": "",
+              "price": 990
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "addons": [
+    {
+      "id": "syrup",
+      "name": "Сироп",
+      "price": 150,
+      "name_kk": "Сироп",
+      "name_en": "Syrup"
+    },
+    {
+      "id": "shot",
+      "name": "Доп. эспрессо",
+      "price": 250,
+      "name_kk": "Қосымша эспрессо",
+      "name_en": "Extra espresso"
+    },
+    {
+      "id": "altmilk",
+      "name": "Альтернативное молоко",
+      "price": 400,
+      "name_kk": "Балама сүт",
+      "name_en": "Plant-based milk"
+    },
+    {
+      "id": "decaf",
+      "name": "Декаф",
+      "price": 400,
+      "name_kk": "Декаф",
+      "name_en": "Decaf"
+    }
+  ]
+}

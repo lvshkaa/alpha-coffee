@@ -1,0 +1,362 @@
+// Кабинет: раздел «Шоурум». Заказы с сайта, товары и фото, склад (приход, списание, возврат, инвентаризация),
+// продажа в зале, импорт из 1С и выгрузка для бухгалтера. Общие помощники ($, A, esc, fmt, num, dt, t, tp) из admin.js.
+(function () {
+  // экран продавца (seller.html) подключает этот же файл: заказы и продажа в зале через свой API, без сумм за период
+  const SELLER = !!window.SHOP_SELLER;
+  const API = SELLER ? '/api/staff/shop' : '/api/admin/shop';
+  const J = async (url, opt = {}) => {
+    const r = await A(url, opt);
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { logout(); throw new Error(''); }
+    if (!r.ok) throw new Error(j.error || 'Error');
+    return j;
+  };
+  const post = (url, body, method = 'POST') => J(url, { method, body: JSON.stringify(body) });
+  const safeHex = h => (/^#[0-9a-f]{6}$/i.test(h || '') ? h : '#efe6d8');
+  const photoUrl = id => '/api/shop/photos/' + id;
+  const vname = v => [v.color, v.size].filter(Boolean).join(' · ') || '—';
+  const REASON = r => tp('sa.r.' + r);
+  let DATA = null, pollT = null;
+
+  async function loadData() { DATA = await J(API + '/products'); return DATA; }
+  const catName = id => DATA?.categories.find(c => c.id === id)?.name || id;
+
+  // ================= заказы с сайта =================
+  const NEXT = { new: 'packing', packing: 'ready', ready: 'done' };
+  async function orders() {
+    clearTimeout(pollT);
+    const el = $('#view-sorders');
+    const [act, recent] = await Promise.all([J(API + '/orders?filter=active'), SELLER ? [] : J(API + '/orders')]);
+    if (window.onShopOrders) window.onShopOrders(act);
+    const cnt = act.filter(o => o.status === 'new').length;
+    $('#sordersCnt').hidden = !cnt; $('#sordersCnt').textContent = cnt;
+    const nextLabel = o => o.status === 'new' ? t('sa.o.pack') : o.status === 'packing' ? (o.delivery === 'delivery' ? t('sa.o.sent') : t('sa.o.ready')) : (o.delivery === 'delivery' ? t('sa.o.delivered') : t('sa.o.done'));
+    el.innerHTML = `<h2 style="font-family:var(--serif);font-size:1.5rem;margin-bottom:6px">${t('sa.o.active')}</h2>${SELLER ? '' : `<p class="empty" style="margin-bottom:14px">${t('sa.o.sellerHint')}</p>`}
+      ${act.length ? `<div class="sorders">${act.map(o => `<div class="sorder ${o.status}">
+        <div class="hd"><b>№${o.number}</b><small>${dt(o.createdAt)} · ${t('sa.st.' + o.status)}</small></div>
+        <div class="who">${esc(o.name)} · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div>
+        <div class="who">${o.delivery === 'delivery' ? ic('truck') + ' ' + esc(o.address) : ic('map-pin') + ' ' + t('sa.o.pickup')}</div>
+        <ul>${o.items.map(i => `<li>${i.qty} × ${esc(i.name)} <small>${esc(vname(i))}</small></li>`).join('')}</ul>
+        ${o.comment ? `<div class="note">${ic('message-circle')} ${esc(o.comment)}</div>` : ''}
+        <div class="${o.paid ? 'paid' : 'unpaid'}">${o.paid ? ic('check') + ' ' + t('sa.o.paid') : o.status === 'awaiting_payment' ? t('sa.o.waitpay') : o.payment === 'reserve' ? t('sa.o.reserve', { d: dt(o.reserveUntil) }) : t('sa.o.cash', { sum: fmt(o.total) })} · ${fmt(o.total)}</div>
+        <div class="acts">${NEXT[o.status] ? `<button class="btn" data-st="${NEXT[o.status]}" data-tk="${o.token}">${nextLabel(o)}</button>` : ''}<button class="btn danger sm" data-st="cancelled" data-tk="${o.token}">${t('sa.o.cancel')}</button></div>
+      </div>`).join('')}</div>` : `<p class="empty">${t('sa.o.none')}</p>`}
+      ${SELLER ? '' : `<div class="card" style="margin-top:18px"><h2>${t('sa.o.recent')}</h2><div class="tw"><table class="t"><thead><tr><th>№</th><th>${t('sa.o.when')}</th><th>${t('sa.o.channel')}</th><th>${t('sa.o.status')}</th><th>${t('sa.o.pay')}</th><th>${t('sa.o.sum')}</th></tr></thead><tbody>
+      ${recent.map(o => `<tr><td>${o.number}</td><td>${dt(o.createdAt)}</td><td>${o.channel === 'store' ? t('sa.ch.store') : t('sa.ch.online')}</td><td>${t('sa.st.' + o.status)}</td><td>${t('sa.pay.' + o.payment)}${o.paid ? ' ' + ic('check') : ''}</td><td>${fmt(o.total)}</td></tr>`).join('') || `<tr><td colspan="6" class="empty">${t('sa.o.none')}</td></tr>`}
+      </tbody></table></div></div>`}`;
+    el.insertAdjacentHTML('beforeend', await waitBlock().catch(() => ''));
+    el.onclick = async e => {
+      const wdone = e.target.closest('[data-wdone]'); if (wdone) { await post(API + '/waitlist/' + wdone.dataset.wdone, {}); return orders(); }
+      const b = e.target.closest('[data-st]'); if (!b) return;
+      if (b.dataset.st === 'cancelled' && !(await ask(tp('sa.o.cancelQ'), { ok: tp('dlg.cancelOrder'), cancel: tp('dlg.keep'), danger: true }))) return;
+      b.disabled = true;
+      try { await post(API + '/orders/' + b.dataset.tk, { status: b.dataset.st }, 'PATCH'); } catch (ex) { say(ex.message); }
+      orders();
+    };
+    pollT = setTimeout(() => { if (view === 'sorders') orders(); }, 15000);
+  }
+
+  // ================= товары =================
+  let editing = null; // null | 'new' | id товара
+  function colorRow(c = { name: '', hex: '#1f1a1a' }) {
+    return `<span class="crow"><input type="color" value="${safeHex(c.hex)}" aria-label="${esc(tp('sh.color'))}"><input type="text" maxlength="30" placeholder="${esc(tp('sa.p.colorName'))}" value="${esc(c.name)}"><button type="button" data-delcolor aria-label="×">×</button></span>`;
+  }
+  function productForm(p) {
+    const isNew = !p;
+    p = p || { category: DATA.categories[0]?.id, name: '', name_kk: '', name_en: '', description: '', description_kk: '', description_en: '', price: '', oldPrice: '', origin: 'it', isNew: true };
+    return `<form class="card" id="pform" style="margin-bottom:16px">
+      <h2>${isNew ? t('sa.p.new') : t('sa.p.edit')}</h2>
+      <div class="fgrid">
+        <label>${t('sa.p.cat')}<select name="category">${DATA.categories.map(c => `<option value="${esc(c.id)}" ${c.id === p.category ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+        <label>${t('sa.p.price')}<input name="price" type="number" min="1" inputmode="numeric" value="${p.price}" required></label>
+        <label>${t('sa.p.old')}<input name="oldPrice" type="number" min="1" inputmode="numeric" value="${p.oldPrice ?? ''}"></label>
+        <label>${t('sa.p.origin')}<select name="origin">${['it', 'tr', 'kz', 'other'].map(o => `<option value="${o}" ${o === (p.origin || 'other') ? 'selected' : ''}>${o === 'other' ? '—' : tp('sh.origin.' + o)}</option>`).join('')}</select></label>
+        <label class="w2" style="align-self:end"><span><input type="checkbox" name="isNew" ${p.isNew ? 'checked' : ''}> ${t('sa.p.isNew')}</span></label>
+        <label class="w3">${t('sa.p.name')}<input name="name" maxlength="80" value="${esc(p.name)}" required></label>
+        <label>${t('sa.p.name')} (KZ)<input name="name_kk" maxlength="80" value="${esc(p.name_kk)}"></label>
+        <label class="w2">${t('sa.p.name')} (EN)<input name="name_en" maxlength="80" value="${esc(p.name_en)}"></label>
+        <label class="w3">${t('sa.p.desc')}<textarea name="description" maxlength="1500">${esc(p.description)}</textarea></label>
+        <label>${t('sa.p.desc')} (KZ)<textarea name="description_kk" maxlength="1500">${esc(p.description_kk)}</textarea></label>
+        <label class="w2">${t('sa.p.desc')} (EN)<textarea name="description_en" maxlength="1500">${esc(p.description_en)}</textarea></label>
+        ${isNew ? `<label class="w3">${t('sa.p.sizes')}<input name="sizes" placeholder="S, M, L, XL" value="S, M, L"></label>
+        <div class="w3"><div style="font-size:.78rem;font-weight:700;color:var(--brown);margin-bottom:5px">${t('sa.p.colors')}</div><div class="colors" id="colors">${colorRow()}<button type="button" class="btn sec sm" id="addColor">${ic('plus')} ${t('sa.p.addColor')}</button></div></div>` : ''}
+      </div>
+      <p class="err" id="perr"></p>
+      <div class="acts"><button class="btn" type="submit">${ic('check')} ${t('sa.save')}</button><button class="btn sec" type="button" id="pcancel">${t('sa.cancel')}</button>
+        ${isNew ? '' : `<label class="btn sec sm" style="margin-left:auto"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> ${t('sa.p.onsale')}</label>`}</div>
+    </form>`;
+  }
+  function catForm() {
+    return `<form class="card" id="cform" style="margin-bottom:16px"><h2>${t('sa.c.new')}</h2>
+      <div class="fgrid"><label>${t('sa.c.name')}<input name="name" maxlength="40" required></label><label>${t('sa.c.name')} (KZ)<input name="name_kk" maxlength="40"></label><label>${t('sa.c.name')} (EN)<input name="name_en" maxlength="40"></label>
+      <label>${t('sa.c.icon')}<select name="icon">${['blazer', 'coat', 'pants', 'longsleeve', 'dress', 'bag', 'cap', 'tee', 'hoodie', 'jacket'].map(i => `<option value="${i}">${tp('sa.icon.' + i)}</option>`).join('')}</select></label></div>
+      <p class="err" id="cerr"></p><div class="acts"><button class="btn" type="submit">${ic('check')} ${t('sa.save')}</button><button class="btn sec" type="button" id="ccancel">${t('sa.cancel')}</button></div></form>`;
+  }
+  let addingCat = false, filterCat = '', q = '';
+  async function products() {
+    await loadData();
+    const el = $('#view-sprod');
+    const list = DATA.products.filter(p => (!filterCat || p.category === filterCat) && (!q || p.name.toLowerCase().includes(q.toLowerCase())));
+    el.innerHTML = `
+      ${editing === 'new' ? productForm(null) : `<button class="addbig" id="addProd">${ic('plus')} ${t('sa.p.add')}</button>`}
+      ${addingCat ? catForm() : ''}
+      <div class="card">
+        <div class="bar"><h2>${t('sa.tab.prod')} · ${DATA.products.length}</h2>
+          <input type="search" id="pq" placeholder="${esc(tp('sa.search'))}" value="${esc(q)}">
+          <select id="pcat"><option value="">${tp('sh.all')}</option>${DATA.categories.map(c => `<option value="${esc(c.id)}" ${c.id === filterCat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+          ${addingCat ? '' : `<button class="btn sec sm" id="addCat">${ic('plus')} ${t('sa.c.add')}</button>`}</div>
+        ${list.map(p => editing === p.id ? productForm(p) : `<div class="prod ${p.active ? '' : 'off'}" data-pid="${p.id}">
+          <div class="th">${p.photos.length ? `<img src="${photoUrl(p.photos[0])}" alt="">` : t('sa.p.nophoto')}</div>
+          <div>
+            <h3>${esc(p.name)} ${p.isNew ? '<span class="badge on">New</span>' : ''}${p.active ? '' : `<span class="badge hid">${t('sa.p.hidden')}</span>`}</h3>
+            <div class="meta">${esc(catName(p.category))}${p.origin && p.origin !== 'other' ? ' · ' + tp('sh.origin.' + p.origin) : ''} · ${fmt(p.price)}${p.oldPrice ? ` <s>${fmt(p.oldPrice)}</s>` : ''} · ${t('sa.p.instock', { n: p.variants.reduce((s, v) => s + v.stock, 0) })}</div>
+            <div class="chips">${p.variants.map(v => `<span class="chip ${v.stock <= 1 ? 'low' : ''}">${v.hex ? `<i style="background:${safeHex(v.hex)}"></i>` : ''}${esc(vname(v))}: ${v.stock}</span>`).join('')}</div>
+            <div class="photos">${p.photos.map((ph, i) => `<div class="ph ${i === 0 ? 'first' : ''}"><img src="${photoUrl(ph)}" alt=""><button type="button" data-delph="${ph}" title="${esc(tp('sa.p.delPhoto'))}">×</button>${i ? `<button type="button" class="main" data-mainph="${ph}" title="${esc(tp('sa.p.mainPhoto'))}">★</button>` : ''}</div>`).join('')}
+              <label class="up">${ic('plus')}<br>${t('sa.p.photo')}<input type="file" accept="image/jpeg,image/png,image/webp" multiple data-upload="${p.id}"></label></div>
+            <div class="acts"><button class="btn sec sm" data-edit="${p.id}">${t('sa.p.editBtn')}</button><button class="btn sec sm" data-addvar="${p.id}">${ic('plus')} ${t('sa.p.addVar')}</button></div>
+            <form class="op" data-varform="${p.id}" hidden style="margin-top:8px"><input name="color" class="n" maxlength="30" placeholder="${esc(tp('sa.p.colorName'))}"><input type="color" name="hex" value="#1f1a1a"><input name="size" class="q" maxlength="12" placeholder="${esc(tp('sh.size'))}"><button class="btn sm">${t('sa.save')}</button><span class="err"></span></form>
+          </div></div>`).join('') || `<p class="empty">${t('sh.none')}</p>`}
+      </div>`;
+    bindProducts(el);
+  }
+  function bindProducts(el) {
+    $('#pq').oninput = e => { q = e.target.value; clearTimeout(bindProducts.t); bindProducts.t = setTimeout(() => products().then(() => { const i = $('#pq'); i.focus(); i.setSelectionRange(q.length, q.length); }), 250); };
+    $('#pcat').onchange = e => { filterCat = e.target.value; products(); };
+    el.onclick = async e => {
+      const b = e.target;
+      if (b.closest('#addProd')) { editing = 'new'; return products(); }
+      if (b.closest('#addCat')) { addingCat = true; return products(); }
+      if (b.closest('#pcancel')) { editing = null; return products(); }
+      if (b.closest('#ccancel')) { addingCat = false; return products(); }
+      if (b.closest('#addColor')) { b.closest('#addColor').insertAdjacentHTML('beforebegin', colorRow({ name: '', hex: '#efe6d8' })); return; }
+      if (b.closest('[data-delcolor]')) { b.closest('.crow').remove(); return; }
+      const ed = b.closest('[data-edit]'); if (ed) { editing = +ed.dataset.edit; return products(); }
+      const av = b.closest('[data-addvar]'); if (av) { const f = el.querySelector(`[data-varform="${av.dataset.addvar}"]`); f.hidden = !f.hidden; return; }
+      const dp = b.closest('[data-delph]'); if (dp) { if (!(await ask(tp('sa.p.delPhotoQ'), { ok: tp('dlg.delete'), danger: true }))) return; await J('/api/admin/shop/photos/' + dp.dataset.delph, { method: 'DELETE' }); return products(); }
+      const mp = b.closest('[data-mainph]'); if (mp) { await post('/api/admin/shop/photos/' + mp.dataset.mainph + '/first', {}); return products(); }
+    };
+    el.onchange = async e => {
+      const up = e.target.closest('[data-upload]'); if (!up) return;
+      const label = up.closest('label'); label.style.opacity = .5;
+      try { for (const file of [...up.files].slice(0, 8)) await post(`/api/admin/shop/products/${up.dataset.upload}/photos`, await shrink(file)); }
+      catch (ex) { say(ex.message); }
+      products();
+    };
+    el.onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target;
+      if (f.id === 'cform') {
+        try { await post('/api/admin/shop/categories', { name: f.name.value, name_kk: f.name_kk.value, name_en: f.name_en.value, icon: f.icon.value }); addingCat = false; products(); }
+        catch (ex) { $('#cerr').textContent = ex.message; }
+        return;
+      }
+      if (f.dataset.varform) {
+        try { await post(`/api/admin/shop/products/${f.dataset.varform}/variants`, { color: f.color.value, hex: f.hex.value, size: f.size.value }); products(); }
+        catch (ex) { f.querySelector('.err').textContent = ex.message; }
+        return;
+      }
+      if (f.id !== 'pform') return;
+      const body = { category: f.category.value, name: f.name.value, name_kk: f.name_kk.value, name_en: f.name_en.value, description: f.description.value,
+        description_kk: f.description_kk.value, description_en: f.description_en.value, price: +f.price.value, oldPrice: f.oldPrice.value ? +f.oldPrice.value : null, origin: f.origin.value, isNew: f.isNew.checked };
+      try {
+        if (editing === 'new') {
+          const sizes = f.sizes.value.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
+          const colors = [...f.querySelectorAll('.crow')].map(r => ({ name: r.querySelector('input[type=text]').value.trim(), hex: r.querySelector('input[type=color]').value })).filter(c => c.name);
+          const cs = colors.length ? colors : [{ name: '', hex: '' }], ss = sizes.length ? sizes : [''];
+          body.variants = cs.flatMap(c => ss.map(s => ({ size: s, color: c.name, hex: c.hex })));
+          await post('/api/admin/shop/products', body);
+        } else {
+          body.active = f.active.checked;
+          await post('/api/admin/shop/products/' + editing, body, 'PATCH');
+        }
+        editing = null; products();
+      } catch (ex) { $('#perr').textContent = ex.message; }
+    };
+  }
+  // фото уменьшаем в браузере до 1400 px по длинной стороне (JPEG): быстрее грузится у гостей и влезает в лимит
+  function shrink(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, 1400 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve({ mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.85).split(',')[1] });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(tp('sa.p.badPhoto'))); };
+      img.src = url;
+    });
+  }
+
+  // ================= склад =================
+  let onlyLow = false, sq = '';
+  async function stock() {
+    await loadData();
+    const moves = await J('/api/admin/shop/moves?days=30');
+    const el = $('#view-sstock');
+    const rows = DATA.products.flatMap(p => p.variants.map(v => ({ p, v })))
+      .filter(({ p, v }) => (!onlyLow || v.stock <= 1) && (!sq || p.name.toLowerCase().includes(sq.toLowerCase())));
+    const total = DATA.products.reduce((s, p) => s + p.variants.reduce((a, v) => a + v.stock, 0), 0);
+    const value = DATA.products.reduce((s, p) => s + p.variants.reduce((a, v) => a + v.stock * p.price, 0), 0);
+    const low = DATA.products.reduce((s, p) => s + p.variants.filter(v => v.stock <= 1).length, 0);
+    el.innerHTML = `<div class="kpis" style="margin-bottom:16px">
+        <div class="kpi"><span>${t('sa.s.units')}</span><b>${num(total)}</b><small>${t('sa.s.units.s')}</small></div>
+        <div class="kpi"><span>${t('sa.s.value')}</span><b>${fmt(value)}</b><small>${t('sa.s.value.s')}</small></div>
+        <div class="kpi"><span>${t('sa.s.low')}</span><b>${low}</b><small>${t('sa.s.low.s')}</small></div></div>
+      <div class="card"><div class="bar"><h2>${t('sa.s.title')}</h2><input type="search" id="sq" placeholder="${esc(tp('sa.search'))}" value="${esc(sq)}">
+        <label class="btn sec sm"><input type="checkbox" id="onlyLow" ${onlyLow ? 'checked' : ''}> ${t('sa.s.onlyLow')}</label></div>
+        <div class="tw"><table class="t"><thead><tr><th>${t('sa.p.name')}</th><th>${t('sa.s.var')}</th><th>${t('sa.s.left')}</th><th>${t('sa.s.sold30')}</th><th>${t('sa.s.op')}</th></tr></thead><tbody>
+        ${rows.map(({ p, v }) => `<tr class="stockrow ${v.stock <= 1 ? 'low' : ''}"><td>${esc(p.name)}</td><td>${esc(vname(v))}</td><td class="st"><b>${v.stock}</b></td><td>${v.sold30}</td>
+          <td><form class="op" data-vid="${v.id}"><select name="reason">${['receive', 'writeoff', 'return', 'count'].map(r => `<option value="${r}">${REASON(r)}</option>`).join('')}</select><input class="q" name="qty" type="number" min="0" inputmode="numeric" placeholder="${esc(tp('sa.s.qty'))}" required><input class="n" name="note" maxlength="120" placeholder="${esc(tp('sa.s.note'))}"><button class="btn sm">${t('sa.s.apply')}</button></form></td></tr>`).join('') || `<tr><td colspan="5" class="empty">${t('sa.s.none')}</td></tr>`}
+        </tbody></table></div>
+        <p class="empty" style="margin-top:8px">${t('sa.s.hint')}</p></div>
+      <div class="card" style="margin-top:16px"><h2>${t('sa.s.moves')}</h2><div class="tw"><table class="t"><thead><tr><th>${t('sa.o.when')}</th><th>${t('sa.p.name')}</th><th>${t('sa.s.var')}</th><th>${t('sa.s.op')}</th><th>±</th><th>${t('sa.s.note')}</th></tr></thead><tbody>
+        ${moves.map(m => `<tr><td>${dt(m.at)}</td><td>${esc(m.name)}</td><td>${esc(vname(m))}</td><td>${REASON(m.reason)}</td><td class="r-${m.reason}">${m.delta > 0 ? '+' : ''}${m.delta}</td><td>${esc(m.note || m.actor)}</td></tr>`).join('') || `<tr><td colspan="6" class="empty">${t('sa.s.nomoves')}</td></tr>`}
+        </tbody></table></div></div>`;
+    $('#sq').oninput = e => { sq = e.target.value; clearTimeout(stock.t); stock.t = setTimeout(() => stock().then(() => { const i = $('#sq'); i.focus(); i.setSelectionRange(sq.length, sq.length); }), 250); };
+    $('#onlyLow').onchange = e => { onlyLow = e.target.checked; stock(); };
+    el.onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target.closest('[data-vid]'); if (!f) return;
+      try { await post('/api/admin/shop/stock', { variantId: +f.dataset.vid, reason: f.reason.value, qty: +f.qty.value, note: f.note.value }); stock(); }
+      catch (ex) { say(ex.message); }
+    };
+  }
+
+  // ================= продажа в зале =================
+  let cart = [], pay = 'card', saleQ = '', lastSale = null;
+  async function sale() {
+    await loadData();
+    const el = $('#view-ssale');
+    const prods = DATA.products.filter(p => p.active && (!saleQ || p.name.toLowerCase().includes(saleQ.toLowerCase())));
+    const total = cart.reduce((s, l) => s + l.unit * l.qty, 0);
+    el.innerHTML = `<div class="pos">
+      <div class="card"><div class="bar"><h2>${t('sa.sale.pick')}</h2><input type="search" id="saleQ" placeholder="${esc(tp('sa.search'))}" value="${esc(saleQ)}"></div>
+        <div class="pick">${prods.map(p => `<div class="pr"><b>${esc(p.name)} · ${fmt(p.price)}</b><div class="vs">${p.variants.map(v => `<button type="button" data-addv="${v.id}" ${v.stock > 0 ? '' : 'disabled'}>${esc(vname(v))} (${v.stock})</button>`).join('')}</div></div>`).join('') || `<p class="empty">${t('sh.none')}</p>`}</div></div>
+      <div class="card receipt"><h2>${t('sa.sale.receipt')}</h2>
+        ${cart.length ? cart.map((l, i) => `<div class="ln"><span>${esc(l.name)}<small>${esc(vname(l))}</small></span><input type="number" min="1" max="${l.stock}" value="${l.qty}" data-qty="${i}" aria-label="${esc(tp('sa.s.qty'))}"><input class="pr" type="number" min="0" max="${l.price}" value="${l.unit}" data-unit="${i}" aria-label="${esc(tp('sa.p.price'))}"><button type="button" data-del="${i}" aria-label="×">×</button></div>`).join('') : `<p class="empty">${t('sa.sale.empty')}</p>`}
+        <div class="tot"><span>${t('cart.total')}</span><span>${fmt(total)}</span></div>
+        <div class="seg">${['card', 'kaspi', 'cash'].map(p => `<button type="button" data-pay="${p}" class="${pay === p ? 'on' : ''}">${t('sa.pay.' + p)}</button>`).join('')}</div>
+        <div class="fgrid" style="grid-template-columns:1fr 1fr"><label>${t('cart.name')}<input id="saleName" maxlength="60" placeholder="${esc(tp('sa.sale.opt'))}"></label><label>${t('cart.phone')}<input id="salePhone" type="tel" placeholder="${esc(tp('sa.sale.opt'))}"></label></div>
+        <p class="err" id="saleErr"></p>
+        <button class="btn" id="saleGo" style="width:100%;justify-content:center;margin-top:6px" ${cart.length ? '' : 'disabled'}>${ic('check')} ${t('sa.sale.go', { sum: fmt(total) })}</button>
+        ${lastSale ? `<p class="okmsg" style="margin-top:10px">${t('sa.sale.done', { sum: fmt(lastSale) })}</p>` : ''}
+        <p class="empty" style="margin-top:10px">${t('sa.sale.hint')}</p></div></div>`;
+    $('#saleQ').oninput = e => { saleQ = e.target.value; clearTimeout(sale.t); sale.t = setTimeout(() => sale().then(() => { const i = $('#saleQ'); i.focus(); i.setSelectionRange(saleQ.length, saleQ.length); }), 250); };
+    el.onclick = async e => {
+      const a = e.target.closest('[data-addv]');
+      if (a) {
+        const vid = +a.dataset.addv, p = DATA.products.find(x => x.variants.some(v => v.id === vid)), v = p.variants.find(x => x.id === vid);
+        const l = cart.find(x => x.variantId === vid);
+        if (l) l.qty = Math.min(v.stock, l.qty + 1); else cart.push({ variantId: vid, name: p.name, color: v.color, size: v.size, qty: 1, unit: p.price, price: p.price, stock: v.stock });
+        lastSale = null; return sale();
+      }
+      const d = e.target.closest('[data-del]'); if (d) { cart.splice(+d.dataset.del, 1); return sale(); }
+      const pb = e.target.closest('[data-pay]'); if (pb) { pay = pb.dataset.pay; return sale(); }
+      if (e.target.closest('#saleGo')) {
+        const btn = $('#saleGo'); btn.disabled = true;
+        try {
+          const r = await post(API + '/sale', { payment: pay, name: $('#saleName').value, phone: $('#salePhone').value, items: cart.map(l => ({ variantId: l.variantId, qty: l.qty, unit: l.unit })) });
+          lastSale = r.total; cart = []; sale();
+        } catch (ex) { $('#saleErr').textContent = ex.message; btn.disabled = false; }
+      }
+    };
+    el.onchange = e => {
+      const qn = e.target.closest('[data-qty]'); if (qn) { const l = cart[+qn.dataset.qty]; l.qty = Math.max(1, Math.min(l.stock, +qn.value || 1)); return sale(); }
+      const un = e.target.closest('[data-unit]'); if (un) { const l = cart[+un.dataset.unit]; l.unit = Math.max(0, Math.min(l.price, Math.round(+un.value || 0))); return sale(); }
+    };
+  }
+
+  // ================= импорт и выгрузка =================
+  async function importView() {
+    const el = $('#view-simport');
+    el.innerHTML = `<div class="grid" style="margin-top:0">
+      <div class="card"><h2>${t('sa.i.title')}</h2>
+        <div class="hintbox">${t('sa.i.how')}<br><code>Раздел;Название;Размер;Цвет;Цена;Остаток</code><br><code>Куртки;Бомбер;M;Хаки;35900;3</code></div>
+        <div class="fgrid" style="grid-template-columns:1fr;margin-top:12px"><label>${t('sa.i.file')}<input type="file" id="impFile" accept=".csv,text/csv,text/plain"></label>
+        <label>${t('sa.i.orpaste')}<textarea id="impText" style="min-height:120px" placeholder="Раздел;Название;Размер;Цвет;Цена;Остаток"></textarea></label></div>
+        <p class="err" id="impErr"></p><div id="impOk"></div>
+        <button class="btn" id="impGo">${ic('rotate-ccw')} ${t('sa.i.go')}</button></div>
+      <div class="card"><h2>${t('sa.e.title')}</h2><p class="empty" style="margin-bottom:12px">${t('sa.e.hint')}</p>
+        <div class="acts"><button class="btn" data-dl="stock">${t('sa.e.stock')}</button><button class="btn sec" data-dl="sales">${t('sa.e.sales')}</button></div></div></div>`;
+    $('#impFile').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const buf = await f.arrayBuffer();
+      // 1С и Excel часто сохраняют CSV в Windows-1251: если UTF-8 даёт «�», читаем как 1251
+      let text = new TextDecoder('utf-8').decode(buf);
+      if (text.includes('�')) text = new TextDecoder('windows-1251').decode(buf);
+      $('#impText').value = text;
+    };
+    el.onclick = async e => {
+      if (e.target.closest('#impGo')) {
+        $('#impErr').textContent = ''; $('#impOk').innerHTML = '';
+        try {
+          const r = await post('/api/admin/shop/import', { csv: $('#impText').value });
+          $('#impOk').innerHTML = `<p class="okmsg">${t('sa.i.ok', { p: r.products, v: r.variants, c: r.counted })}</p>${r.errors.length ? `<div class="warnbox" style="margin-top:8px">${r.errors.map(esc).join('<br>')}</div>` : ''}`;
+        } catch (ex) { $('#impErr').textContent = ex.message; }
+      }
+      const dl = e.target.closest('[data-dl]');
+      if (dl) {
+        const r = await A(dl.dataset.dl === 'stock' ? '/api/admin/shop/stock.csv' : '/api/admin/shop/sales.csv?days=30');
+        if (!r.ok) return;
+        const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob());
+        a.download = dl.dataset.dl === 'stock' ? 'alpha-showroom-stock.csv' : 'alpha-showroom-sales.csv';
+        document.body.appendChild(a); a.click(); a.remove();
+      }
+    };
+  }
+
+  // ================= аналитика шоурума =================
+  let statDays = 30;
+  async function statsView() {
+    const el = $('#view-sstats');
+    const s = await J(API + '/stats?days=' + statDays);
+    const dl = d => d === null || d === undefined ? '' : `<span class="delta ${d >= 0 ? 'up' : 'down'}" title="${esc(tp('ad.vsprev'))}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)}%</span>`;
+    const max = Math.max(1, ...s.byDay.map(d => d.revenue));
+    const payTotal = Object.values(s.pay).reduce((a, p) => a + p.sum, 0) || 1;
+    const chTotal = s.channel.online.sum + s.channel.store.sum || 1;
+    const topMax = Math.max(1, ...s.top.map(x => x.revenue));
+    const sizeMax = Math.max(1, ...s.sizes.map(x => x.qty));
+    const day = d => new Date(d + 'T00:00:00').toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit' });
+    el.innerHTML = `<div class="bar"><h2 style="font-family:var(--serif);font-size:1.5rem;letter-spacing:0;text-transform:none;color:var(--espresso)">${t('sx.title')}</h2>
+        <select id="statDays">${[7, 30, 90].map(d => `<option value="${d}" ${d === statDays ? 'selected' : ''}>${tp('ad.p' + d)}</option>`).join('')}</select></div>
+      <div class="kpis">
+        <div class="kpi"><span>${t('ad.revenue')}</span><b>${fmt(s.revenue)}${dl(s.delta.revenue)}</b><small>${t('sx.revenue.s')}</small></div>
+        <div class="kpi"><span>${t('sx.orders')}</span><b>${num(s.orders)}${dl(s.delta.orders)}</b><small>${t('sx.units', { n: s.units })}</small></div>
+        <div class="kpi"><span>${t('ad.avg')}</span><b>${fmt(s.avg)}</b><small>${t('sx.avg.s')}</small></div>
+        <div class="kpi"><span>${t('sx.pending')}</span><b>${num(s.pending.n)}</b><small>${t('sx.pending.s', { sum: fmt(s.pending.sum), r: s.pending.reserves })}</small></div>
+      </div>
+      <div class="grid">
+        <div class="card wide"><h2>${t('sx.byday')}</h2><div class="bars">${s.byDay.map(d => `<div style="height:${Math.max(2, d.revenue / max * 100)}%" data-t="${esc(day(d.day) + ' · ' + fmt(d.revenue))}"></div>`).join('')}</div>
+          <div class="axis"><span>${day(s.byDay[0].day)}</span><span>${day(s.byDay.at(-1).day)}</span></div></div>
+        <div class="card"><h2>${t('sx.top')}</h2>${s.top.length ? `<div class="list">${s.top.map(x => `<div><div class="r"><span>${esc(x.name)}</span><i>${t('sx.pcs', { n: x.qty })} · ${fmt(x.revenue)}</i></div><div class="meter"><div style="width:${x.revenue / topMax * 100}%"></div></div></div>`).join('')}</div>` : `<p class="empty">${t('sx.nosales')}</p>`}</div>
+        <div class="card"><h2>${t('sx.cats')}</h2>${s.categories.length ? `<div class="list">${s.categories.map(c => `<div class="r"><span>${esc(c.name)}</span><i>${t('sx.pcs', { n: c.qty })} · ${fmt(c.revenue)}</i></div>`).join('')}</div>` : `<p class="empty">${t('sx.nosales')}</p>`}
+          ${s.sizes.length ? `<h2 style="margin-top:18px">${t('sx.sizes')}</h2><div class="list">${s.sizes.map(x => `<div><div class="r"><span>${esc(x.size)}</span><i>${t('sx.pcs', { n: x.qty })}</i></div><div class="meter"><div style="width:${x.qty / sizeMax * 100}%"></div></div></div>`).join('')}</div>` : ''}</div>
+        <div class="card"><h2>${t('sx.pay')}</h2>${Object.keys(s.pay).length ? `<div class="list">${Object.entries(s.pay).sort((a, b) => b[1].sum - a[1].sum).map(([k, p]) => `<div><div class="r"><span>${t('sx.pay.' + k)}</span><i>${p.n} · ${fmt(p.sum)} · ${Math.round(p.sum / payTotal * 100)}%</i></div><div class="meter"><div style="width:${p.sum / payTotal * 100}%"></div></div></div>`).join('')}</div>` : `<p class="empty">${t('sx.nosales')}</p>`}</div>
+        <div class="card"><h2>${t('sx.channel')}</h2><div class="list">${['online', 'store'].map(k => `<div><div class="r"><span>${t('sx.ch.' + k)}</span><i>${s.channel[k].n} · ${fmt(s.channel[k].sum)}</i></div><div class="meter"><div style="width:${s.channel[k].sum / chTotal * 100}%"></div></div></div>`).join('')}</div></div>
+        <div class="card"><h2>${t('sx.low')}</h2>${s.low.length ? `<div class="list">${s.low.map(x => `<div class="r"><span>${esc(x.name)}<small style="display:block;color:var(--muted);font-weight:500">${esc(vname(x))}</small></span><i><b style="color:var(--red)">${t('sx.left', { n: x.stock })}</b><br>${t('sx.sold30', { n: x.sold30 })}</i></div>`).join('')}</div>` : `<p class="empty">${t('sx.nolow')}</p>`}</div>
+        <div class="card"><h2>${t('sx.dead')}</h2>${s.dead.length ? `<div class="list">${s.dead.map(x => `<div class="r"><span>${esc(x.name)}<small style="display:block;color:var(--muted);font-weight:500">${x.lastSale ? t('sx.lastsale', { n: x.days }) : t('sx.never', { n: x.days })}</small></span><i>${t('sx.pcs', { n: x.units })} · ${fmt(x.value)}</i></div>`).join('')}</div><p class="empty" style="margin-top:8px">${t('sx.dead.hint')}</p>` : `<p class="empty">${t('sx.nodead')}</p>`}</div>
+        <div class="card wide"><h2>${t('sx.waiting')}</h2>${s.waiting.length ? `<div class="list">${s.waiting.map(x => `<div class="r"><span>${esc(x.name)} · ${esc(vname(x))}</span><i>${t('sx.waitn', { n: x.n })}</i></div>`).join('')}</div>` : `<p class="empty">${t('sx.nowait')}</p>`}</div>
+      </div>`;
+    $('#statDays').onchange = e => { statDays = +e.target.value; statsView(); };
+  }
+
+  // клиентки ждут размер: когда вариант снова есть, продавец пишет в WhatsApp и отмечает «сообщили»
+  async function waitBlock() {
+    const list = await J(API + '/waitlist');
+    if (!list.length) return '';
+    const wa = w => `https://wa.me/${encodeURIComponent(String(w.phone).replace(/\D/g, ''))}?text=${encodeURIComponent(tp('sw.text', { name: w.name || '', item: w.product + ' (' + vname(w) + ')' }))}`;
+    return `<div class="card" style="margin-top:18px"><h2>${t('sw.title')} · ${list.length}</h2><div class="list">${list.map(w => `<div class="r" style="align-items:center">
+        <span>${esc(w.product)} · ${esc(vname(w))}<small style="display:block;color:var(--muted);font-weight:500">${esc(w.name || '—')} · ${esc(w.phone)} · ${dt(w.createdAt)}</small></span>
+        <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${w.stock > 0 ? `<b class="paid">${t('sw.back', { n: w.stock })}</b><a class="btn sm" href="${esc(wa(w))}" target="_blank" rel="noopener">${ic('message-circle')} WhatsApp</a>` : `<i>${t('sw.notyet')}</i>`}<button class="btn sec sm" data-wdone="${w.id}">${t('sw.done')}</button></span></div>`).join('')}</div></div>`;
+  }
+
+  window.SHOP = {
+    load(v) {
+      clearTimeout(pollT);
+      const run = { sstats: statsView, sorders: orders, sprod: products, sstock: stock, ssale: sale, simport: importView }[v];
+      return run && run().catch(e => { if (e.message) $('#view-' + v).innerHTML = `<p class="err">${esc(e.message)}</p>`; });
+    }
+  };
+})();

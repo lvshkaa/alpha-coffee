@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="ru" data-title="title">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALPHA Coffee — с этого начинается утро</title>
+<meta name="description" content="ALPHA Coffee — кофейня в Петропавловске, ул. Конституции 76. Кофе, десерты, эмоции. Онлайн-заказ с самовывозом, 08:00–22:00.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="{{BASE}}/">
+<link rel="alternate" hreflang="ru" href="{{BASE}}/">
+<link rel="alternate" hreflang="kk" href="{{BASE}}/?lang=kk">
+<link rel="alternate" hreflang="en" href="{{BASE}}/?lang=en">
+<meta property="og:url" content="{{BASE}}/">
+<meta property="og:image" content="{{BASE}}/icons/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{{JSONLD}}</script>
+<meta name="theme-color" content="#5a1520">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ALPHA">
+<meta property="og:title" content="ALPHA Coffee — с этого начинается утро">
+<meta property="og:description" content="Кофейня в Петропавловске: кофе, десерты, онлайн-заказ с самовывозом.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--serif:'Cormorant Garamond',Georgia,serif;--sans:'Montserrat',system-ui,sans-serif}
+html{font-variant-numeric:lining-nums}
+
+:root{
+  --cream:#f5eee6; --cream-2:#ece0d6; --paper:#fffbf7;
+  --espresso:#1f0d10; --brown:#5c2a2f; --caramel:#8e1f2f; --caramel-2:#d6a5ac;
+  --muted:#8b7471; --line:#e6d6cc;
+  --radius:22px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--cream);color:var(--espresso);line-height:1.6;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--serif);font-weight:700;line-height:1.1;letter-spacing:-.01em}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+section{padding:88px 0}
+.eyebrow{font-size:.78rem;letter-spacing:.22em;text-transform:uppercase;color:var(--caramel);font-weight:700;margin-bottom:14px}
+h2{font-size:clamp(2rem,4.5vw,3.1rem);margin-bottom:14px}
+.lead{color:var(--muted);max-width:560px}
+
+/* nav */
+header{position:fixed;inset:0 0 auto 0;z-index:50;transition:.3s}
+header.solid{background:rgba(245,238,230,.92);backdrop-filter:blur(10px);box-shadow:0 1px 0 var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:700;font-size:1.25rem}
+.logo svg{width:26px;height:26px}
+.nav ul{display:flex;gap:28px;list-style:none;font-size:.92rem;font-weight:600}
+.nav ul a{opacity:.8;transition:.2s}.nav ul a:hover{opacity:1;color:var(--caramel)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 26px;border-radius:999px;font-weight:700;font-size:.95rem;border:2px solid var(--espresso);transition:.25s;cursor:pointer;background:none;color:inherit;font-family:inherit}
+.btn.fill{background:var(--espresso);color:var(--cream)}
+.btn.fill:hover{background:var(--caramel);border-color:var(--caramel)}
+.btn:hover{transform:translateY(-2px)}
+@media(max-width:760px){.nav ul{display:none}}
+
+/* hero */
+.hero{min-height:100vh;display:flex;align-items:center;padding:110px 0 70px;position:relative;overflow:hidden;
+  background:radial-gradient(900px 520px at 80% 40%,#ecd6d2 0%,transparent 65%),radial-gradient(600px 400px at 0% 100%,#efe3d6 0%,transparent 60%),var(--cream)}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.hero h1{font-size:clamp(3rem,8vw,6rem);margin-bottom:22px}
+.hero h1 em{font-style:italic;color:var(--caramel);font-weight:500}
+.hero p{font-size:1.1rem;color:var(--brown);max-width:470px;margin-bottom:34px}
+.cta{display:flex;gap:14px;flex-wrap:wrap}
+.cup-wrap{display:flex;justify-content:center;position:relative}
+.cup-wrap::before{content:"";position:absolute;width:78%;aspect-ratio:1;border-radius:50%;background:var(--cream-2);top:8%;box-shadow:inset 0 0 0 14px rgba(142,31,47,.08)}
+.cup{width:min(340px,80%);position:relative;filter:drop-shadow(0 30px 30px rgba(31,13,16,.22));animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-10px)}}
+.steam path{fill:none;stroke:#8e1f2f;stroke-width:5;stroke-linecap:round;opacity:0;animation:steam 4s ease-in-out infinite}
+.steam path:nth-child(2){animation-delay:1.3s}.steam path:nth-child(3){animation-delay:2.5s}
+@keyframes steam{0%{opacity:0;transform:translateY(20px)}40%{opacity:.5}100%{opacity:0;transform:translateY(-34px)}}
+.hero-tag{margin-top:46px;display:flex;gap:26px;flex-wrap:wrap;font-size:.85rem;font-weight:600;color:var(--brown)}
+.hero-tag span::before{content:"";display:inline-block;width:.85em;height:.85em;margin-right:.4em;vertical-align:-.1em;background:var(--caramel);-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M11.525%202.295a.53.53%200%200%201%20.95%200l2.31%204.679a2.123%202.123%200%200%200%201.595%201.16l5.166.756a.53.53%200%200%201%20.294.904l-3.736%203.638a2.123%202.123%200%200%200-.611%201.878l.882%205.14a.53.53%200%200%201-.771.56l-4.618-2.428a2.122%202.122%200%200%200-1.973%200L6.396%2021.01a.53.53%200%200%201-.77-.56l.881-5.139a2.122%202.122%200%200%200-.611-1.879L2.16%209.795a.53.53%200%200%201%20.294-.906l5.165-.755a2.122%202.122%200%200%200%201.597-1.16z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22black%22%3E%3Cpath%20d%3D%22M11.525%202.295a.53.53%200%200%201%20.95%200l2.31%204.679a2.123%202.123%200%200%200%201.595%201.16l5.166.756a.53.53%200%200%201%20.294.904l-3.736%203.638a2.123%202.123%200%200%200-.611%201.878l.882%205.14a.53.53%200%200%201-.771.56l-4.618-2.428a2.122%202.122%200%200%200-1.973%200L6.396%2021.01a.53.53%200%200%201-.77-.56l.881-5.139a2.122%202.122%200%200%200-.611-1.879L2.16%209.795a.53.53%200%200%201%20.294-.906l5.165-.755a2.122%202.122%200%200%200%201.597-1.16z%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+@media(max-width:860px){.hero-grid{grid-template-columns:1fr}.cup-wrap{order:-1}.cup{width:220px}}
+
+/* fall */
+.fall{background:var(--espresso);color:var(--cream);position:relative;overflow:hidden}
+.fall .eyebrow{color:var(--caramel-2)}
+.fall .lead{color:#d8c2b6}
+.fall-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:44px}
+.fall-card{background:#3a1519;border-radius:var(--radius);padding:30px;transition:.3s;border:1px solid rgba(255,255,255,.06)}
+.fall-card:hover{transform:translateY(-6px);background:#4a1c22}
+.fall-card .emoji{font-size:2.2rem;margin-bottom:16px}
+.fall-card h3{font-size:1.5rem;margin-bottom:6px}
+.fall-card p{color:#d8c2b6;font-size:.9rem;margin-bottom:18px}
+.price{font-family:var(--serif);font-size:1.4rem;color:var(--caramel-2)}
+@media(max-width:760px){.fall-grid{grid-template-columns:1fr}}
+
+/* menu */
+.tabs{display:flex;gap:10px;flex-wrap:wrap;margin:34px 0 30px}
+.tab{padding:10px 20px;border-radius:999px;border:1.5px solid var(--line);background:var(--paper);font-family:inherit;font-weight:600;font-size:.9rem;color:var(--brown);cursor:pointer;transition:.2s}
+.tab:hover{border-color:var(--caramel)}
+.tab.active{background:var(--espresso);color:var(--cream);border-color:var(--espresso)}
+.menu-panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:12px 32px;box-shadow:0 12px 40px rgba(92,42,47,.07)}
+.menu-note{padding:16px 0 6px;font-size:.85rem;color:var(--muted)}
+.item{display:flex;align-items:baseline;gap:12px;padding:18px 0;border-bottom:1px dashed var(--line)}
+.item:last-child{border-bottom:none}
+.item .name{font-weight:700}
+.item .name small{display:block;font-weight:500;color:var(--muted);font-size:.82rem}
+.item .dots{flex:1}
+.item .p{font-family:var(--serif);font-weight:700;white-space:nowrap}
+.item .p span{color:var(--muted);font-weight:500;font-size:.8rem;margin-left:4px}
+.star{color:var(--caramel)}
+.menu-extra{margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.box{background:var(--cream-2);border-radius:var(--radius);padding:24px 28px}
+.box h3{font-size:1.2rem;margin-bottom:10px}
+.box li{list-style:none;display:flex;justify-content:space-between;padding:4px 0;font-size:.92rem}
+.club-box{background:var(--espresso);color:var(--cream)}
+.club-box p{color:#d8c2b6;font-size:.92rem}
+@media(max-width:760px){.menu-extra{grid-template-columns:1fr}.menu-panel{padding:6px 18px}}
+
+/* vibe */
+.vibe{background:var(--cream-2)}
+.vibe-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:40px}
+.ph{aspect-ratio:3/4;border-radius:var(--radius);display:flex;align-items:flex-end;padding:18px;font-size:.82rem;font-weight:600;color:rgba(255,251,247,.9);position:relative;overflow:hidden}
+.ph:nth-child(1){background:linear-gradient(160deg,#5a1520,#1f0d10)}
+.ph:nth-child(2){background:linear-gradient(160deg,#9e2a3a,#3a0f15)}
+.ph:nth-child(3){background:linear-gradient(160deg,#6e1a26,#1f0d10)}
+.ph:nth-child(4){background:linear-gradient(160deg,#b5525e,#5a1520)}
+.ph:nth-child(even){transform:none}
+.vibe-note{margin-top:50px;font-size:.85rem;color:var(--muted)}
+@media(max-width:760px){.vibe-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* locations */
+.loc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:40px}
+.loc{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px 24px;transition:.25s}
+.loc:hover{border-color:var(--caramel);transform:translateY(-3px)}
+.loc h3{font-size:1.15rem;margin-bottom:2px}
+.loc .sub{font-size:.8rem;color:var(--muted)}
+.loc .hrs{font-size:.9rem;font-weight:600;margin-top:6px}
+.badge{font-size:.72rem;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.badge.open{background:#e3efd6;color:#40691f}
+.badge.closed{background:#f2dde0;color:#9e1f33}
+.loc-end{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.loc-end a{font-size:.8rem;font-weight:700;color:var(--caramel)}
+@media(max-width:760px){.loc-grid{grid-template-columns:1fr}}
+
+/* club */
+.club{text-align:center;background:linear-gradient(180deg,var(--cream),var(--cream-2))}
+.club .lead{margin:0 auto 28px}
+
+footer{background:var(--espresso);color:#d8c2b6;padding:56px 0 34px;font-size:.9rem}
+.foot{display:flex;justify-content:space-between;gap:30px;flex-wrap:wrap}
+footer .logo{color:var(--cream);margin-bottom:10px}
+footer a:hover{color:var(--caramel-2)}
+.copy{margin-top:34px;padding-top:20px;border-top:1px solid rgba(255,255,255,.1);font-size:.78rem;opacity:.7}
+
+.reveal{opacity:0;transform:translateY(24px);transition:opacity .8s ease,transform .8s ease}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.cup,.steam path{animation:none}}
+</style>
+<link rel="stylesheet" href="shop.css">
+<style>section[id],main{scroll-margin-top:68px}
+/* ALPHA: знак в овале + LPHA, тонкая антиква, арки как окна зала, золото бра */
+h1,h2,h3{font-weight:600;letter-spacing:0}
+.hero h1{font-weight:500;line-height:1}
+.hero h1 em{font-weight:600}
+h2 em{font-style:italic;color:var(--caramel)}
+.fall h2 em{color:var(--caramel-2)}
+.logo{gap:2px;color:var(--caramel)}
+.logo .mark{width:22px;height:31px}
+.logo span{font-family:var(--serif);font-weight:600;font-size:1.55rem;letter-spacing:.16em;line-height:1}
+footer .logo{color:var(--caramel-2)}
+.eyebrow{letter-spacing:.3em}
+.hero-tag span::before{width:.42em;height:.42em;margin-right:.6em;vertical-align:.12em;transform:rotate(45deg);background:var(--caramel-2);-webkit-mask:none;mask:none}
+.cup-wrap::before{width:66%;aspect-ratio:3/4;top:2%;border-radius:999px 999px 18px 18px;background:linear-gradient(180deg,#efe0d8,#e6d2c8);box-shadow:inset 0 0 0 1.5px var(--caramel-2),inset 0 0 0 10px #f5eee6,inset 0 0 0 11.5px rgba(214,165,172,.55)}
+.fall{background:radial-gradient(700px 380px at 90% 0%,rgba(142,31,47,.45),transparent 70%),var(--espresso)}
+.fall-card{border-color:rgba(214,165,172,.18)}
+.ph{border-radius:999px 999px var(--radius) var(--radius)}
+.club-box{background:linear-gradient(160deg,#5a1520,#1f0d10)}
+.btn.fill:hover{background:var(--caramel);border-color:var(--caramel)}
+.loc{border-radius:22px}
+/* одна кофейня: одна карточка в строку */
+.loc-grid.one{grid-template-columns:1fr}
+.loc-one{display:flex;align-items:center;gap:28px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:16px 16px 16px 18px;box-shadow:0 12px 40px rgba(92,42,47,.07)}
+.loc-one .pin{flex:none;width:56px;height:56px;border-radius:50%;background:var(--caramel);color:var(--cream);display:grid;place-items:center}
+.loc-one .pin .ic{width:24px;height:24px}
+.loc-one .addr{flex:1;min-width:0}
+.loc-one .addr h3{font-size:1.6rem;line-height:1.1}
+.loc-one .addr span{font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.loc-one .when{display:flex;align-items:center;gap:12px;padding:0 26px;border-left:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap}
+.loc-one .when .ic{color:var(--caramel)}
+.loc-one .when b{display:block;font-size:1rem}
+.loc-one .when small{color:var(--muted);font-size:.78rem}
+.loc-one .btn{white-space:nowrap}
+@media(max-width:860px){.loc-one{flex-wrap:wrap;border-radius:var(--radius);gap:18px;padding:22px}.loc-one .addr{flex-basis:calc(100% - 80px)}.loc-one .when{border:none;padding:0;flex:1}.loc-one .btn{width:100%;justify-content:center}}
+@media(max-width:480px){.logo .mark{width:16px;height:23px}.logo span{font-size:1.1rem;letter-spacing:.08em}}
+@media(max-width:400px){.nav-actions{gap:6px}.club-btn{padding:8px 10px}.logo span{font-size:1rem;letter-spacing:.04em}}
+@media(max-width:350px){.logo span{display:none}}
+/* карта клуба с QR: показывают на кассе */
+.ccard{margin:14px 0 18px;border-radius:22px;padding:18px;background:linear-gradient(150deg,#5a1520,#1f0d10);color:var(--cream);box-shadow:0 18px 40px rgba(31,13,16,.25)}
+.ccard-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.ccard-logo{display:inline-flex;align-items:center;gap:2px;font-family:var(--serif);font-size:1.25rem;font-weight:600;letter-spacing:.14em;color:var(--caramel-2)}
+.ccard-logo small{font-family:var(--sans);font-size:.62rem;letter-spacing:.3em;text-transform:uppercase;margin-left:8px;color:var(--cream)}
+.ccard-top b{font-family:var(--serif);font-size:1.6rem}
+.ccard-top b small{font-family:var(--sans);font-size:.7rem;font-weight:600;opacity:.8}
+.ccard-qr{display:block;width:min(230px,70%);margin:0 auto;padding:0;border:none;border-radius:14px;overflow:hidden;background:#fff;cursor:zoom-in;line-height:0}
+.ccard-qr svg{width:100%;height:auto}
+.ccard-name{text-align:center;font-weight:700;margin-top:12px;font-size:.92rem}
+.ccard-hint{text-align:center;font-size:.78rem;opacity:.8;margin-top:4px}
+.qrfull{position:fixed;inset:0;z-index:1100;background:#fff;display:grid;place-items:center;padding:24px}
+.qrfull-in{display:grid;justify-items:center;gap:14px;width:min(420px,100%);text-align:center;color:#1f0d10}
+.qrfull-in svg{width:100%;height:auto}
+.qrfull-in span{color:var(--muted);font-size:.88rem}
+/* телефон: разделы меню лентой */
+@media(max-width:640px){.tabs{flex-wrap:nowrap;overflow-x:auto;margin-left:-20px;margin-right:-20px;padding:0 20px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}.tab{flex:none}}
+.nav ul a.to-shop{color:var(--caramel);opacity:1}
+/* экран выбора «Кофейня / Шоурум» */
+.chooser{position:fixed;inset:0;z-index:150;background:radial-gradient(700px 420px at 50% 0%,#ecd6d2,transparent 70%),var(--cream);display:grid;place-items:center;padding:24px;overflow-y:auto}
+.chooser[hidden]{display:none}
+.ch-in{width:min(760px,100%);text-align:center}
+.ch-in .logo{justify-content:center;margin-bottom:18px}
+.ch-in h2{font-size:clamp(2rem,5vw,3rem);font-weight:500;margin-bottom:28px}
+.ch-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.ch-card{display:flex;flex-direction:column;align-items:center;gap:4px;border:none;background:none;cursor:pointer;color:var(--espresso);font:inherit;text-decoration:none}
+.ch-pic{width:100%;aspect-ratio:3/4;border-radius:999px 999px 22px 22px;background:center/cover no-repeat var(--cream-2);margin-bottom:12px;transition:transform .3s;box-shadow:0 18px 40px rgba(31,13,16,.14)}
+.ch-coffee{background-image:url(img/vibe-1.jpg)}
+.ch-shop{background-image:url(img/showroom.jpg)}
+.ch-card:hover .ch-pic{transform:translateY(-6px)}
+.ch-card b{font-family:var(--serif);font-size:1.7rem;font-weight:600}
+.ch-card small{color:var(--muted);font-size:.84rem}
+.ch-in .lang{margin-top:26px}
+@media(max-width:560px){.ch-grid{gap:12px}.ch-card b{font-size:1.3rem}.ch-card small{font-size:.72rem}.ch-in h2{margin-bottom:18px}}
+</style>
+</head>
+<body data-install-banner="1">
+<a class="skip" href="#top" data-i18n="nav.skip">К содержимому</a>
+
+<header id="hdr">
+  <div class="wrap nav">
+    <a href="#top" class="logo" aria-label="ALPHA Coffee"><svg class="mark" viewBox="0 0 40 56" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><ellipse cx="20" cy="28" rx="17" ry="25" stroke-width="2.2"/><path d="M20 10C17.5 21 14 33 10 45M20 10c2.5 11 6 23 10 35" stroke-width="2.6"/><path d="M11.5 34c5-5 10.5 3 17-2.5" stroke-width="2"/><path d="M20 10c-3-1.5-6-.5-6 2" stroke-width="1.6"/></svg><span>LPHA</span></a>
+    <ul>
+      <li><a href="#fall" data-i18n="nav.fall">Новинки</a></li>
+      <li><a href="#menu" data-i18n="nav.menu">Меню</a></li>
+      <li><a href="#vibe" data-i18n="nav.vibe">Атмосфера</a></li>
+      <li><a href="#reviews" data-i18n="nav.reviews">Отзывы</a></li>
+      <li><a href="#places" data-i18n="nav.places">Адреса</a></li>
+      <li><a href="#club" data-i18n="nav.club">Club</a></li>
+      <li><a href="/shop.html" class="to-shop" data-i18n="nav.shop">Шоурум</a></li>
+    </ul>
+    <div class="nav-actions"><div class="lang" aria-label="Language"></div><a id="myorder" class="myorder" href="#" hidden data-i18n="nav.myorder">Мой заказ</a><button class="cart-btn" id="cartBtn" data-i18n-aria="nav.cart"><span class="cart-ic" data-ic="shopping-cart"></span><span data-i18n="nav.cart">Корзина</span> <span id="cartCount">0</span></button></div>
+  </div>
+</header>
+
+<main id="top">
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow" data-i18n="hero.eyebrow">ALPHA Coffee · Петропавловск</div>
+        <h1>Morning<br>starts with <em>Alpha</em></h1>
+        <p data-i18n="hero.text">Alpha — с этого начинается утро. Кофе, десерты и эмоции в одном из самых красивых залов города. Закажите онлайн и заберите без очереди.</p>
+        <div class="cta">
+          <a class="btn fill" href="#menu" data-i18n="hero.menu">Смотреть меню</a>
+          <a class="btn" href="#places" data-i18n="hero.places">Адреса и часы</a>
+          <a class="btn" href="/shop.html"><span data-ic="shirt"></span> <span data-i18n="nav.shop">Шоурум</span></a>
+        </div>
+        <div class="hero-tag"><span data-i18n="hero.tag1">Кофе</span><span data-i18n="hero.tag2">Десерты</span><span data-i18n="hero.tag3">Эмоции</span></div>
+      </div>
+      <div class="cup-wrap">
+        <svg class="cup" viewBox="0 0 300 380" aria-hidden="true">
+          <g class="steam"><path d="M115 86 q-16 -24 0 -48 q16 -24 0 -48" transform="translate(0 26)"/><path d="M150 76 q-16 -24 0 -48 q16 -24 0 -48" transform="translate(0 26)"/><path d="M185 86 q-16 -24 0 -48 q16 -24 0 -48" transform="translate(0 26)"/></g>
+          <ellipse cx="150" cy="354" rx="92" ry="13" fill="#1f0d10" opacity=".18"/>
+          <path d="M62 140 H238 L214 336 Q212 350 196 350 H104 Q88 350 86 336 Z" fill="#8e1f2f"/>
+          <path d="M62 140 H96 L112 350 H104 Q88 350 86 336 Z" fill="#fff" opacity=".07"/>
+          <path d="M66 166 H234" stroke="#d6a5ac" stroke-width="1.6"/><path d="M84 324 H216" stroke="#d6a5ac" stroke-width="1.6"/>
+          <rect x="70" y="100" width="160" height="18" rx="9" fill="#f3ebe3"/>
+          <rect x="52" y="114" width="196" height="28" rx="12" fill="#fffbf7"/>
+          <g transform="translate(128 196) scale(1.1)" fill="none" stroke="#f5eee6" stroke-linecap="round"><ellipse cx="20" cy="28" rx="17" ry="25" stroke-width="2.2"/><path d="M20 10C17.5 21 14 33 10 45M20 10c2.5 11 6 23 10 35" stroke-width="2.6"/><path d="M11.5 34c5-5 10.5 3 17-2.5" stroke-width="2"/><path d="M20 10c-3-1.5-6-.5-6 2" stroke-width="1.6"/></g>
+          <text x="150" y="292" text-anchor="middle" font-family="'Cormorant Garamond',serif" font-weight="600" font-size="30" letter-spacing="7" fill="#f5eee6">ALPHA</text>
+          <text x="150" y="311" text-anchor="middle" font-family="Montserrat,sans-serif" font-size="7" letter-spacing="1.6" fill="#ecc8cd">COFFEE · PETROPAVLOVSK</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="fall" id="fall">
+  <div class="wrap reveal">
+    <div class="eyebrow" data-i18n="fall.eyebrow">Сезонная новинка</div>
+    <h2>Autumn in <em>Alpha</em></h2>
+    <p class="lead" data-i18n="fall.lead">Осень в Alpha: тот самый латте прямо в тыкве и тёплые пряные вкусы. Только этой осенью.</p>
+    <div class="fall-grid" id="fallGrid"></div>
+  </div>
+</section>
+
+<section id="menu">
+  <div class="wrap reveal">
+    <div class="eyebrow" data-i18n="menu.eyebrow">Меню</div>
+    <h2 data-i18n="menu.title">Выберите своё настроение</h2>
+    <p class="lead" data-i18n="menu.lead">Кофе из 100% арабики, чай, лимонады и десерты. Нажмите на цену, чтобы добавить в заказ. Оплата на кассе при получении.</p>
+    <div class="tabs" id="tabs"></div>
+    <div class="menu-panel" id="panel"></div>
+    <div class="menu-extra">
+      <div class="box">
+        <h3 data-i18n="menu.addons">Косымшалар · добавки</h3>
+        <ul id="addonList"></ul>
+      </div>
+      <div class="box club-box">
+        <h3><span data-ic="star"></span> Alpha Club</h3>
+        <p id="clubBoxText">Участникам клуба: сироп к любому напитку — 0 ₸ и 5% бонусами с каждого заказа.</p>
+        <button class="btn sm light" data-open-club style="margin-top:14px" data-i18n="menu.clubbtn">Войти в клуб</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="vibe" id="vibe">
+  <div class="wrap reveal">
+    <div class="eyebrow" data-i18n="vibe.eyebrow">Атмосфера</div>
+    <h2 data-i18n="vibe.title">Место, где можно остановиться</h2>
+    <p class="lead" data-i18n="vibe.lead">Тёплый свет, дерево, запах кофе. Для встреч, работы с ноутбуком и тихого утра.</p>
+    <div class="vibe-grid">
+      <div class="ph" data-img="img/vibe-1.jpg"><span data-i18n="vibe.1">Утро в Alpha</span></div>
+      <div class="ph" data-img="img/vibe-2.jpg"><span data-i18n="vibe.2">Цветочная арка</span></div>
+      <div class="ph" data-img="img/vibe-3.jpg"><span data-i18n="vibe.3">Тот самый дуэт для работы</span></div>
+      <div class="ph" data-img="img/vibe-4.jpg"><span data-i18n="vibe.4">Бариста за работой</span></div>
+    </div>
+    
+  </div>
+</section>
+
+<section id="reviews">
+  <div class="wrap reveal">
+    <div class="eyebrow" data-i18n="rv.eyebrow">Отзывы</div>
+    <h2 data-i18n="rv.heading">Что говорят гости</h2>
+    <p class="lead" data-i18n="rv.lead">Оценки гостей после получения заказа</p>
+    <div class="rv-summary" id="rvSummary"></div>
+    <div class="rv-grid" id="rvGrid"></div>
+    <div class="rv-more" id="rvMore"></div>
+  </div>
+</section>
+
+<section id="places">
+  <div class="wrap reveal">
+    <div class="eyebrow" data-i18n="places.eyebrow">Адреса</div>
+    <h2 data-i18n="places.title">Ждём вас в Петропавловске</h2>
+    <p class="lead" data-i18n="places.lead">Закажите онлайн, и заказ будет ждать вас на стойке.</p>
+    <div class="loc-grid" id="locs"></div>
+  </div>
+</section>
+
+<section class="club" id="club">
+  <div class="wrap reveal">
+    <div class="eyebrow">Alpha Club</div>
+    <h2 data-i18n="club.title">Кофе, который помнит вас</h2>
+    <p class="lead" data-i18n="club.lead">Входите по номеру телефона и получайте больше от каждого заказа. Заказывать можно и без входа, как гость.</p>
+    <div class="club-perks">
+      <div class="perk"><b><span data-cashback>5</span>%</b><span data-i18n="club.perk1">с каждого заказа возвращается бонусами</span></div>
+      <div class="perk"><b>0 ₸</b><span data-i18n="club.perk2">сироп к любому напитку бесплатно</span></div>
+      <div class="perk"><b><span data-maxbonus>50</span>%</b><span data-i18n="club.perk3">заказа можно оплатить накопленными бонусами</span></div>
+    </div>
+    <button class="btn fill" data-open-club data-i18n="club.join">Вступить в клуб</button>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <div class="logo"><svg class="mark" viewBox="0 0 40 56" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><ellipse cx="20" cy="28" rx="17" ry="25" stroke-width="2.2"/><path d="M20 10C17.5 21 14 33 10 45M20 10c2.5 11 6 23 10 35" stroke-width="2.6"/><path d="M11.5 34c5-5 10.5 3 17-2.5" stroke-width="2"/><path d="M20 10c-3-1.5-6-.5-6 2" stroke-width="1.6"/></svg><span>LPHA</span></div>
+        <div>кофе · десерты · эмоции</div>
+        <div>Петропавловск, ул. Конституции 76 · 08:00–22:00</div>
+      </div>
+      <div>
+        <div><a href="https://instagram.com/alpha.coffee.ptr" target="_blank" rel="noopener">Instagram @alpha.coffee.ptr</a></div>
+        <div><a href="https://www.threads.net/@alpha.coffee.ptr" target="_blank" rel="noopener">Threads @alpha.coffee.ptr</a></div>
+        <div><a href="https://2gis.kz/petropavlovsk/search/ALPHA%20Coffee" target="_blank" rel="noopener">2GIS</a></div>
+      </div>
+    </div>
+    <div class="legal"><a href="legal.html?doc=privacy" data-i18n="lg.privacy">Политика конфиденциальности</a><a href="legal.html?doc=terms" data-i18n="lg.terms">Публичная оферта</a><a href="legal.html?doc=club" data-i18n="lg.club">Правила клуба</a></div>
+    <div class="company" id="companyLine"></div>
+    <div class="copy" data-i18n="footer.copy">© ALPHA Coffee. Демо-версия сайта.</div>
+  </div>
+</footer>
+
+<!-- экран выбора при входе: кофейня или шоурум -->
+<div class="chooser" id="chooser" hidden role="dialog" aria-modal="true" aria-labelledby="chTitle">
+  <div class="ch-in">
+    <div class="logo"><svg class="mark" viewBox="0 0 40 56" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><ellipse cx="20" cy="28" rx="17" ry="25" stroke-width="2.2"/><path d="M20 10C17.5 21 14 33 10 45M20 10c2.5 11 6 23 10 35" stroke-width="2.6"/><path d="M11.5 34c5-5 10.5 3 17-2.5" stroke-width="2"/><path d="M20 10c-3-1.5-6-.5-6 2" stroke-width="1.6"/></svg><span>LPHA</span></div>
+    <h2 id="chTitle" data-i18n="ch.title">Что хотите посмотреть?</h2>
+    <div class="ch-grid">
+      <button type="button" class="ch-card" data-ch="coffee"><span class="ch-pic ch-coffee"></span><b data-i18n="ch.coffee">Кофейня</b><small data-i18n="ch.coffeeSub">Меню, заказ без очереди, клуб</small></button>
+      <a class="ch-card" href="/shop.html" data-ch="shop"><span class="ch-pic ch-shop"></span><b data-i18n="ch.shop">Шоурум</b><small data-i18n="ch.shopSub">Одежда: штаны, лонгсливы, худи, куртки</small></a>
+    </div>
+    <div class="lang" aria-label="Language"></div>
+  </div>
+</div>
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head"><h3 data-i18n="cart.title">Ваш заказ</h3><button class="x" id="closeCart" data-i18n-aria="nav.close"><span data-ic="x"></span></button></div>
+  <div class="drawer-body" id="cartBody"></div>
+</aside>
+<button class="cartbar" id="cartBar" type="button" hidden data-i18n-aria="cart.bar"><span class="cart-ic" data-ic="shopping-cart"></span><span data-i18n="nav.cart">Корзина</span> <b id="cbCount">0</b><b id="cbSum" class="cbsum"></b></button>
+<div class="toast" id="toast"></div>
+<script src="/index-nav.js"></script>
+<script src="icons.js"></script>
+<script src="i18n.js"></script>
+<script src="dialog.js"></script>
+<script src="config.js"></script>
+<script src="pwa.js"></script>
+<script src="qr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru" data-title="st.tab">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Заказы — Alpha</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--serif:'Cormorant Garamond',Georgia,serif;--sans:'Montserrat',system-ui,sans-serif}
+html{font-variant-numeric:lining-nums}
+:root{--cream:#f5eee6;--paper:#fffbf7;--espresso:#1f0d10;--brown:#5c2a2f;--caramel:#8e1f2f;--caramel-2:#d6a5ac;--muted:#8b7471;--line:#e6d6cc;--green:#40691f;--green-bg:#e3efd6}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{font-family:var(--sans);background:var(--cream);color:var(--espresso);min-height:100vh;min-height:100dvh;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+.top{display:flex;align-items:center;gap:10px;padding:12px max(22px,env(safe-area-inset-right)) 12px max(22px,env(safe-area-inset-left));padding-top:max(12px,env(safe-area-inset-top));background:var(--espresso);color:var(--cream);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.who-top{margin-right:auto;display:flex;flex-direction:column;line-height:1.25}
+.who-top b{font-family:var(--serif);font-size:1.15rem;display:flex;align-items:center;gap:8px}
+.who-top small{color:#d8c2b6;font-size:.78rem;font-weight:600}
+.role{background:var(--caramel);color:#fff;border-radius:6px;padding:1px 7px;font-size:.68rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-family:var(--sans)}
+.top select,.top button{font-family:inherit;font-weight:700;font-size:16px;padding:9px 14px;border-radius:10px;border:none;cursor:pointer;min-height:42px;display:inline-flex;align-items:center;gap:7px}
+.top select{background:#3a1519;color:var(--cream);-webkit-appearance:none;appearance:none;padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,var(--cream) 50%),linear-gradient(135deg,var(--cream) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+.top button{background:var(--caramel-2);color:var(--espresso)}
+.top button.off{background:#3a1519;color:#d8c2b6}
+.top button.end{background:transparent;border:1.5px solid #6a4a4c;color:var(--cream)}
+.live{font-size:.78rem;color:#d8c2b6}
+.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#7cc24a;margin-right:6px;animation:b 1.5s infinite}
+.live.err::before{background:#b3243a;animation:none}
+@keyframes b{50%{opacity:.3}}
+.lang{display:inline-flex;border:1.5px solid #6a4a4c;border-radius:999px;overflow:hidden}
+.lang button{border:none;background:none;font:inherit;font-weight:800;font-size:.75rem;padding:8px 11px;color:#d8c2b6;cursor:pointer;min-height:0}
+.lang button.on{background:var(--cream);color:var(--espresso)}
+.audio-banner{background:#f9e6e8;color:#9e1f33;font-weight:800;text-align:center;padding:12px;cursor:pointer;font-size:.95rem;display:flex;align-items:center;justify-content:center;gap:8px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;padding:20px max(22px,env(safe-area-inset-right)) 20px max(22px,env(safe-area-inset-left));align-items:start}
+.col h2{font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--brown);margin-bottom:12px;display:flex;justify-content:space-between}
+.col h2 span.n{background:var(--espresso);color:var(--cream);border-radius:999px;padding:1px 10px}
+.ord{background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--caramel);border-radius:16px;padding:16px 18px;margin-bottom:12px;box-shadow:0 6px 18px rgba(92,42,47,.08)}
+.ord.new{border-left-color:#b3243a;animation:flash 1.2s 3}
+.ord.ready{border-left-color:var(--green)}
+@keyframes flash{50%{background:#f9e6e8}}
+.ord-top{display:flex;justify-content:space-between;align-items:baseline}
+.ord-top b{font-family:var(--serif);font-size:1.8rem}
+.age{font-size:.8rem;font-weight:700;color:var(--muted)}
+.age.late{color:#b3243a}
+.who{font-size:.85rem;color:var(--brown);margin:2px 0 10px}
+.who a{color:var(--caramel);font-weight:700;text-decoration:none}
+.li{padding:6px 0;border-top:1px dashed var(--line);font-weight:700;font-size:.98rem}
+.li small{display:block;font-weight:600;color:var(--caramel);font-size:.82rem}
+.cm{margin-top:8px;background:#f3e9e7;border-radius:10px;padding:8px 10px;font-size:.85rem;font-weight:600}
+.by{margin-top:10px;font-size:.78rem;font-weight:700;color:var(--muted);display:flex;gap:6px 14px;flex-wrap:wrap}
+.by span{display:inline-flex;align-items:center;gap:5px}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button{flex:1;font-family:inherit;font-weight:800;font-size:.95rem;padding:14px;min-height:48px;border-radius:12px;border:none;cursor:pointer;background:var(--espresso);color:var(--cream)}
+.acts button.ok{background:var(--green)}
+.acts button.sec{flex:0 0 auto;background:#ece0d6;color:#9e1f33}
+.empty{color:var(--muted);font-size:.9rem;padding:20px 0;text-align:center;border:1.5px dashed var(--line);border-radius:14px}
+.login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;grid-template-columns:minmax(0,1fr);padding:20px}
+.login form{background:var(--paper);padding:34px;border-radius:24px;border:1px solid var(--line);display:grid;gap:14px;width:min(360px,92vw);text-align:center;margin:0 auto}
+.login .lang{justify-self:center;border-color:var(--line);margin-bottom:6px}
+.login .lang button{color:var(--muted)}
+.login .lang button.on{background:var(--espresso);color:var(--cream)}
+.login h1{font-family:var(--serif)}
+.login label{display:grid;gap:6px;text-align:left;font-size:.8rem;font-weight:700;color:var(--brown)}
+.login select,.login input{font-size:16px;padding:14px;border-radius:12px;border:1.5px solid var(--line);background:var(--cream);font-family:inherit;width:100%;color:var(--espresso)}
+.login input{font-size:1.5rem;text-align:center;letter-spacing:.4em}
+.login button.go{padding:14px;border-radius:12px;border:none;background:var(--espresso);color:var(--cream);font-weight:800;font-family:inherit;font-size:1rem;cursor:pointer;min-height:48px}
+.login p{color:#9e1f33;font-size:.85rem;min-height:1.2em;font-weight:600}
+@media(max-width:900px){.board{grid-template-columns:minmax(0,1fr)}}
+.pay{margin-top:10px;border-radius:10px;padding:9px 12px;font-size:.88rem;font-weight:800;display:flex;align-items:center;gap:7px}
+.pay.ok{background:var(--green-bg);color:var(--green)}
+.pay.due{background:#f9e6e8;color:#9e1f33}
+.club{background:var(--caramel);color:#fff;border-radius:6px;padding:1px 7px;font-size:.72rem;font-weight:800;display:inline-flex;align-items:center;gap:4px}
+.pay.bonus{background:#f8e9e7;color:#6e3a44}
+.stopdlg{position:fixed;inset:0;background:rgba(26,10,13,.6);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.stopdlg[hidden]{display:none}
+.stopbox{background:var(--paper,#fffbf7);color:var(--espresso,#1f0d10);border-radius:20px;padding:20px;width:min(560px,100%);max-height:88vh;overflow:auto}
+.stopbox h3{font-family:var(--serif);font-size:1.3rem;margin-bottom:6px}.stophint{color:var(--muted,#8b7471);font-size:.88rem;margin-bottom:12px}
+.stoprow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line,#e6d6cc);font-weight:700}
+.stoprow button{font:inherit;font-weight:800;border:1.5px solid var(--line,#e6d6cc);background:var(--cream,#f5eee6);color:inherit;border-radius:999px;padding:8px 16px;min-height:40px;cursor:pointer}
+.stoprow.off button{background:#f2dde0;color:#8a1a2c;border-color:#e2b8be}.stoprow.off span{text-decoration:line-through;opacity:.7}
+.stopbox .end{margin-top:14px;width:100%;padding:13px;border-radius:12px;border:none;background:var(--espresso,#1f0d10);color:var(--cream,#f5eee6);font:inherit;font-weight:800;cursor:pointer;min-height:46px}
+/* вкладки стоп-листа и расходники */
+.stoptabs{display:flex;gap:6px;margin:6px 0 10px}.stoptabs button{font:inherit;font-weight:800;font-size:.85rem;padding:8px 16px;border-radius:999px;border:1.5px solid var(--line,#e6d6cc);background:none;color:inherit;cursor:pointer}.stoptabs button.on{background:var(--espresso,#1f0d10);border-color:var(--espresso,#1f0d10);color:var(--cream,#f5eee6)}
+.suprow{display:grid;grid-template-columns:1fr auto;gap:8px 10px;align-items:center;padding:12px 0;border-bottom:1px dashed var(--line,#e6d6cc)}
+.supname b{display:block}.supname small{color:var(--muted,#8b7471);font-size:.74rem;font-weight:600}
+.supqty{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted,#8b7471);font-weight:700}.supqty input{width:104px;font:inherit;font-size:16px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line,#e6d6cc);background:var(--cream,#f5eee6);color:inherit}
+.lvs{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.lv{font:inherit;font-weight:800;font-size:.85rem;min-height:42px;border-radius:12px;border:1.5px solid var(--line,#e6d6cc);background:var(--cream,#f5eee6);color:inherit;cursor:pointer}
+.lv-ok.on{background:#e3efd6;border-color:#b7d3a8;color:#40691f}.lv-low.on{background:#f8e9e7;border-color:#e2b8be;color:#6e3a44}.lv-out.on{background:#8a1a2c;border-color:#8a1a2c;color:#fff}
+.lvl-out .supname b{color:#8a1a2c}
+.addbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;font:inherit;font-weight:800;padding:12px;border-radius:14px;border:1.5px dashed var(--caramel,#8e1f2f);background:none;color:var(--caramel,#8e1f2f);cursor:pointer}
+.supadd{display:grid;grid-template-columns:1fr 90px auto;gap:6px;margin-top:12px}.supadd input{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line,#e6d6cc);background:var(--cream,#f5eee6);color:inherit;min-width:0}.supadd button{font:inherit;font-weight:800;border:none;border-radius:10px;padding:0 14px;background:var(--espresso,#1f0d10);color:var(--cream,#f5eee6);cursor:pointer}
+.superr{color:#9e1f33;font-weight:700;font-size:.85rem;margin-top:6px}
+/* клуб на кассе */
+.ctfind{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:12px}
+.ctfind input,.ctsum input{font:inherit;font-size:18px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line,#e6d6cc);background:var(--cream,#f5eee6);color:inherit;min-width:0}
+.ctfind button{font:inherit;font-weight:800;border:none;border-radius:12px;padding:0 18px;background:var(--espresso,#1f0d10);color:var(--cream,#f5eee6);cursor:pointer}
+.ctcard{background:var(--cream,#f5eee6);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.ctcard .nm{font-weight:800;font-size:1.05rem}.ctcard .ph{color:var(--muted,#8b7471);font-size:.85rem;font-weight:600}
+.ctcard .bal{font-family:var(--serif);font-size:2rem;font-weight:700;margin-top:4px}.ctcard .bal small{font-family:var(--sans);font-size:.8rem;color:var(--muted,#8b7471)}
+.ctby{display:inline-block;font-size:.7rem;font-weight:800;border-radius:6px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.ctby.qr{background:#e3efd6;color:#40691f}.ctby.ph{background:#f2dde0;color:#8a1a2c}
+.ctsum{display:grid;gap:6px;font-size:.8rem;font-weight:700;margin-bottom:10px}
+.ctacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ctacts button{font:inherit;font-weight:800;min-height:48px;border-radius:12px;border:1.5px solid var(--line,#e6d6cc);background:var(--paper,#fffbf7);color:inherit;cursor:pointer;padding:6px}
+.ctacts button.main{background:var(--espresso,#1f0d10);border-color:var(--espresso,#1f0d10);color:var(--cream,#f5eee6)}
+.ctacts button:disabled{opacity:.45;cursor:not-allowed}
+.ctnote{font-size:.8rem;color:var(--muted,#8b7471);margin-top:8px}
+.ctok{background:#e3efd6;color:#2f5a2a;border-radius:12px;padding:10px 12px;font-weight:800;margin-bottom:10px}
+.ctreset{margin-top:12px;background:none;border:none;color:#9e1f33;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line,#e6d6cc);font-weight:700;flex-wrap:wrap}.trow small{display:block;color:var(--muted,#8b7471);font-weight:500}.trow .pv{font-family:var(--serif);font-size:1.3rem;letter-spacing:.15em}
+.stopbox{position:relative}.stopx{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:none;background:var(--cream-2,#ece0d6);color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center}.stopbox h3{padding-right:44px}
+</style>
+</head>
+<body>
+<div class="login" id="login">
+  <form id="loginForm">
+    <div class="lang"></div>
+    <h1><span data-ic="alpha"></span>LPHA<br><span data-i18n="st.login">Персонал</span></h1>
+    <label><span data-i18n="st.loginloc">Где вы сегодня работаете</span><select id="loginLoc"></select></label>
+    <label><span data-i18n="st.pinhint">Личный PIN</span><input id="pin" type="password" autocomplete="off" maxlength="32" autofocus></label>
+    <p id="loginErr"></p>
+    <button class="go" data-i18n="st.enter">Войти</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <div class="top">
+    <div class="who-top"><b><span id="meName"></span> <span class="role" id="meRole"></span></b><small id="meSub"></small></div>
+    <span class="live" id="live"></span>
+    <div class="lang"></div>
+    <select id="loc" aria-label="Location" hidden></select>
+    <button class="snd" id="teamBtn" type="button" hidden><span data-i18n="st.team">Команда и PIN</span></button>
+    <button class="snd" id="stopBtn" type="button"><span data-i18n="st.stop">Стоп-лист</span></button>
+    <button class="snd" id="clubTill" type="button"><span data-ic="star"></span> <span data-i18n="ct.btn">Клуб</span></button>
+    <button class="snd" id="snd" type="button"></button>
+    <button class="end" id="out" type="button"><span data-ic="log-out"></span> <span data-i18n="st.endshift">Сдать смену</span></button>
+  </div>
+  <div class="audio-banner" id="audioBanner" hidden><span data-ic="volume-2"></span> <span data-i18n="st.tapsound">Нажмите на экран, чтобы включить звук</span></div>
+  <div class="board">
+    <div class="col"><h2><span data-i18n="st.col.new">Новые</span> <span class="n" id="c-new">0</span></h2><div id="col-new"></div></div>
+    <div class="col"><h2><span data-i18n="st.col.preparing">Готовятся</span> <span class="n" id="c-preparing">0</span></h2><div id="col-preparing"></div></div>
+    <div class="col"><h2><span data-i18n="st.col.ready">Готовы к выдаче</span> <span class="n" id="c-ready">0</span></h2><div id="col-ready"></div></div>
+  </div>
+</div>
+
+<div class="stopdlg" id="stopDlg" hidden><div class="stopbox"><button class="stopx" id="stopX" type="button" aria-label="Close"><span data-ic="x"></span></button><h3 data-i18n="st.stop">Стоп-лист</h3><div class="stoptabs" id="stopTabs"><button type="button" data-st="menu" class="on" data-i18n="su.tab.menu">Меню</button><button type="button" data-st="sup" data-i18n="su.tab.sup">Расходники</button></div><p class="stophint" id="stopHint"></p><div id="stopList"></div><button class="end" id="stopClose" type="button" data-i18n="st.stop.close">Готово</button></div></div>
+<div class="stopdlg" id="clubDlg" hidden><div class="stopbox"><button class="stopx" id="clubX" type="button" aria-label="Close"><span data-ic="x"></span></button><h3 data-i18n="ct.title">Клуб: бонусы на кассе</h3><p class="stophint" data-i18n="ct.hint">Отсканируйте QR с телефона гостя или введите номер телефона</p><form id="clubFind" class="ctfind"><input id="clubCode" autocomplete="off" inputmode="text" data-i18n-ph="ct.ph" placeholder="QR или +7 7__ ___ __ __"><button type="submit" data-i18n="ct.find">Найти</button></form><div id="clubOut"></div></div></div>
+<div class="stopdlg" id="teamDlg" hidden><div class="stopbox"><button class="stopx" id="teamX" type="button" aria-label="Close"><span data-ic="x"></span></button><h3 data-i18n="st.team">Команда и PIN</h3><div id="teamList"></div></div></div>
+<div class="stopdlg" id="askDlg" hidden style="z-index:60"><form class="stopbox" id="askForm" style="width:min(340px,100%)"><button class="stopx" id="askX" type="button" aria-label="Close"><span data-ic="x"></span></button><h3>PIN</h3><p class="stophint" data-i18n="st.ask">Введите ваш PIN</p><input id="askPin" type="password" inputmode="numeric" autocomplete="off" maxlength="32" style="width:100%;font:inherit;font-size:16px;padding:12px;border-radius:10px;border:1.5px solid var(--line,#e6d6cc);background:var(--cream,#f5eee6)"><div class="stophint" id="askErr" style="color:#8a1a2c;font-weight:700;margin:8px 0 0"></div><button class="end" type="submit" data-i18n="st.ask.ok">Показать</button></form></div>
+<script src="icons.js"></script>
+<script src="i18n.js"></script>
+<script src="dialog.js"></script>
+<script src="sound.js"></script>
+<script src="/staff.js"></script>
+</body>
+</html>

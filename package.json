@@ -1,0 +1,13 @@
+{
+  "name": "alpha-site",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "reset": "node -e \"const f=require('fs');for(const x of ['alpha.db','alpha.db-wal','alpha.db-shm'])f.rmSync('data/'+x,{force:true});console.log('База очищена')\"",
+    "test": "node --test \"test/**/*.test.js\""
+  }
+}
