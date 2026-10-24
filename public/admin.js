@@ -313,10 +313,63 @@ async function loadSys() {
       </div>
       <p style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="bk">${t('sy.download')}</button>${h.offsite.enabled ? `<button class="btn sec" id="offnow">${t('sy.off.now')}</button>` : ''}</p></div>
     <div class="card wide"><h2>${t('sy.audit')}</h2>${log.length ? log.map(l => `<div class="logrow"><b>${dt(l.at)}</b><span>${esc(l.actor)}</span>${esc(l.action)} ${esc(l.detail)}</div>`).join('') : `<p class="empty">${t('sy.audit.none')}</p>`}</div></div>`;
+  $('#view-sys .grid').insertAdjacentHTML('afterbegin', `<div class="card wide" id="secCard"><h2>${t('sec.title')}</h2><p class="empty">…</p></div>`);
+  loadSecurity();
   if ($('#offnow')) $('#offnow').onclick = async () => { $('#offnow').disabled = true; await A('/api/admin/offsite', { method: 'POST' }); loadSys(); };
   $('#bk').onclick = async () => {
     const r = await A('/api/admin/backup');
     const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'alpha-backup.db'; document.body.appendChild(a); a.click(); a.remove();
+  };
+}
+
+// ---------- безопасность: код из телефона для владельца и устройства персонала ----------
+let tfSetup = null; // { secret, uri } пока владелец подключает телефон
+async function loadSecurity() {
+  const [tf, dv] = await Promise.all([A('/api/admin/2fa').then(r => r.json()), A('/api/admin/devices').then(r => r.json())]);
+  const ago = ts => dt(ts);
+  const twoFa = `<div class="secrow"><h3>${t('tf.title')} <span class="tag ${tf.active ? 'on' : ''}">${t(tf.active ? 'sec.on' : 'sec.off')}</span></h3>
+    ${tf.envOff ? `<div class="warnbox">${t('tf.envoff')}</div>` : ''}
+    <p>${t('tf.why')}</p>
+    ${tf.enabled && !tf.envOff ? `<div class="tfcode"><input id="tfOffCode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code"><button class="btn sec" id="tfOff">${t('tf.disable')}</button></div><p>${t('tf.lost')}</p>`
+      : tfSetup ? `<ol><li>${t('tf.s1')}</li><li>${t('tf.s2')}<div class="tfqr" style="margin-top:8px">${qrSvg(tfSetup.uri)}<div>${t('tf.manual')}<br><span class="tfkey">${esc(tfSetup.secret.replace(/(.{4})/g, '$1 ').trim())}</span></div></div></li>
+          <li>${t('tf.s3')}<div class="tfcode" style="margin-top:8px"><input id="tfCode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code"><button class="btn" id="tfOn">${t('tf.enable')}</button></div></li></ol>`
+      : `<p><button class="btn" id="tfStart">${t('tf.start')}</button></p>`}
+    <p class="err" id="tfErr"></p></div>`;
+  const devs = `<div class="secrow"><h3>${t('dv.title')} <span class="tag ${dv.only ? 'on' : ''}">${t(dv.only ? 'dv.only.on' : 'sec.off')}</span></h3>
+    <p>${t('dv.why')}</p>
+    <ol><li>${t('dv.s1')}</li><li>${t('dv.s2')}</li><li>${t('dv.s3')}</li></ol>
+    <label class="switch"><input type="checkbox" id="dvOnly" ${dv.only ? 'checked' : ''}>${t('dv.only')}</label>
+    <div class="devs">${dv.devices.length ? dv.devices.map(d => `<div class="dev ${d.approved ? 'ok' : ''}"><div><b>${esc(d.label)} · ${t('dv.code', { c: esc(d.code) })}</b>
+        <small>${d.staff_name ? esc(d.staff_name) + ' · ' : ''}${t('dv.last', { t: ago(d.last_at) })}${d.approved ? ' · ' + t('dv.approved') : ''}</small></div>
+        <div class="acts">${d.approved ? `<button class="btn sec" data-dvrev="${d.id}">${t('dv.revoke')}</button>` : `<button class="btn" data-dvok="${d.id}">${t('dv.approve')}</button>`}<button class="btn sec" data-dvdel="${d.id}" aria-label="${esc(tp('dlg.delete'))}">×</button></div></div>`).join('')
+      : `<p class="empty">${t('dv.none')}</p>`}</div>
+    <p class="err" id="dvErr"></p></div>`;
+  const card = $('#secCard');
+  if (!card) return;
+  card.innerHTML = `<h2>${t('sec.title')}</h2>${twoFa}${devs}`;
+  const err = (id, ex) => { $(id).textContent = ex; };
+  const post = async (url, body, method = 'POST') => { const r = await A(url, { method, body: JSON.stringify(body || {}) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error'); return j; };
+  if ($('#tfStart')) $('#tfStart').onclick = async () => { try { tfSetup = await post('/api/admin/2fa/setup'); loadSecurity(); } catch (ex) { err('#tfErr', ex.message); } };
+  if ($('#tfOn')) $('#tfOn').onclick = async () => {
+    try { await post('/api/admin/2fa/enable', { code: $('#tfCode').value }); tfSetup = null; await say(tp('tf.done')); loadSecurity(); } catch (ex) { err('#tfErr', ex.message); }
+  };
+  if ($('#tfOff')) $('#tfOff').onclick = async () => {
+    if (!(await ask(tp('tf.offq'), { ok: tp('tf.disable'), danger: true }))) return;
+    try { await post('/api/admin/2fa/disable', { code: $('#tfOffCode').value }); loadSecurity(); } catch (ex) { err('#tfErr', ex.message); }
+  };
+  $('#dvOnly').onchange = async e => {
+    const on = e.target.checked;
+    if (on && !(await ask(tp('dv.onq'), { ok: tp('dv.only.on') }))) { e.target.checked = false; return; }
+    try { await post('/api/admin/devices/mode', { only: on }); loadSecurity(); } catch (ex) { e.target.checked = !on; err('#dvErr', ex.message); }
+  };
+  card.querySelector('.devs').onclick = async e => {
+    const b = e.target.closest('[data-dvok],[data-dvrev],[data-dvdel]'); if (!b) return;
+    try {
+      if (b.dataset.dvok) await post('/api/admin/devices/' + b.dataset.dvok, { approved: true }, 'PATCH');
+      if (b.dataset.dvrev) await post('/api/admin/devices/' + b.dataset.dvrev, { approved: false }, 'PATCH');
+      if (b.dataset.dvdel) { if (!(await ask(tp('dv.delq'), { ok: tp('dlg.delete'), danger: true }))) return; await post('/api/admin/devices/' + b.dataset.dvdel, {}, 'DELETE'); }
+      loadSecurity();
+    } catch (ex) { err('#dvErr', ex.message); }
   };
 }
 
@@ -341,8 +394,10 @@ $('#csv').onclick = async e => {
 };
 $('#loginForm').onsubmit = async e => {
   e.preventDefault();
-  const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: $('#pin').value }) });
-  if (r.ok) { token = (await r.json()).token; ST.setItem('ds_atoken', token); start(); }
-  else { $('#loginErr').textContent = r.status === 429 ? tp('ad.toomany') : tp('st.badpin'); $('#pin').value = ''; }
+  const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: $('#pin').value, code: $('#code').value }) });
+  if (r.ok) { token = (await r.json()).token; ST.setItem('ds_atoken', token); $('#code').value = ''; $('#loginErr').textContent = ''; start(); }
+  else { $('#loginErr').textContent = r.status === 429 ? tp('ad.toomany') : tp($('#code').hidden ? 'st.badpin' : 'tf.bad'); $('#pin').value = ''; $('#code').value = ''; }
 };
+// включён второй шаг: показываем поле для кода из Google Authenticator
+fetch('/api/admin/login-info').then(r => r.json()).then(i => { $('#code').hidden = !i.totp; }).catch(() => {});
 if (token) A('/api/admin/stats?days=1').then(r => r.ok ? start() : logout());

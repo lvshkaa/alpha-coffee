@@ -57,6 +57,27 @@ main{max-width:1100px;margin:0 auto;padding:22px max(22px,env(safe-area-inset-ri
 .mrow input{font:inherit;font-size:16px;width:96px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--cream);color:var(--espresso)}
 .mrow input.mod{border-color:var(--caramel)}
 .warnbox{background:#f3e9e7;border:1.5px solid #d9aeb4;color:#6e3a44;border-radius:14px;padding:12px 14px;font-weight:700;font-size:.9rem;margin-bottom:8px}
+.login input::placeholder{letter-spacing:.04em;font-size:1rem}
+.secrow{display:grid;gap:10px;padding:14px 0;border-top:1px dashed var(--line)}
+.secrow:first-of-type{border-top:0;padding-top:4px}
+.secrow h3{font-size:1rem;margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.secrow .tag{font-size:.72rem;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--cream-2);color:var(--muted)}
+.secrow .tag.on{background:#e6f0df;color:#2f5a2a}
+.secrow p{margin:0;font-size:.86rem;line-height:1.5;color:var(--muted)}
+.secrow ol{margin:0;padding-left:20px;font-size:.88rem;line-height:1.55;display:grid;gap:8px}
+.tfqr{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.tfqr svg{width:170px;height:170px;border-radius:10px}
+.tfkey{font-family:ui-monospace,Consolas,monospace;font-size:1.05rem;font-weight:700;letter-spacing:.08em;background:var(--paper);padding:6px 10px;border-radius:8px;user-select:all}
+.tfcode{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tfcode input{width:150px;font:inherit;font-size:1.2rem;letter-spacing:.3em;text-align:center;padding:9px;border-radius:10px;border:1.5px solid var(--line);background:var(--cream)}
+.devs{display:grid;gap:8px}
+.dev{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--cream-2)}
+.dev b{font-size:.9rem}
+.dev small{display:block;color:var(--muted);font-weight:600;font-size:.76rem;margin-top:2px}
+.dev .acts{display:flex;gap:6px}
+.dev.ok{background:#e6f0df}
+.switch{display:flex;gap:10px;align-items:center;font-weight:700;font-size:.9rem;cursor:pointer}
+.switch input{width:20px;height:20px;accent-color:var(--caramel)}
 .okbox{background:#e6f0df;border:1.5px solid #b7d3a8;color:#2f5a2a;border-radius:14px;padding:12px 14px;font-weight:700;font-size:.9rem}
 .logrow{font-size:.82rem;padding:6px 0;border-bottom:1px dashed var(--line);display:flex;gap:10px;flex-wrap:wrap}.logrow b{min-width:120px}.logrow span{color:var(--muted)}
 /* сотрудники */
@@ -183,6 +204,15 @@ table.t td{padding:9px 6px;border-bottom:1px dashed var(--line);font-weight:600}
 .receipt .ln input{width:60px;font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--cream)}
 .receipt .ln input.pr{width:92px}
 .receipt .ln button{border:none;background:none;color:var(--red);font-weight:800;cursor:pointer;font-size:1.1rem}
+.receipt .clubbox{display:grid;gap:8px;margin:12px 0 4px;padding:12px;border-radius:14px;background:var(--cream-2)}
+.receipt .clubfind{display:flex;gap:8px}
+.receipt .clubfind input{flex:1;min-width:0;font:inherit;font-size:15px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper)}
+.receipt .clubm{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.9rem}
+.receipt .clubm small{display:block;color:var(--muted);font-weight:600;margin-top:2px}
+.receipt .usebon{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:700;font-size:.84rem}
+.receipt .usebon input{width:100px;font:inherit;font-size:15px;padding:7px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.receipt .clubbox .err:empty{display:none}
+.receipt .subtot{display:flex;justify-content:space-between;font-weight:700;font-size:.92rem;color:var(--muted);margin-bottom:10px}
 .receipt .tot{display:flex;justify-content:space-between;font-family:var(--serif);font-size:1.5rem;font-weight:700;padding:12px 0}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
 .seg button{font:inherit;font-weight:800;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--cream);cursor:pointer;color:var(--espresso)}
@@ -216,6 +246,7 @@ ul.rules b{color:var(--brown)}
     <div class="lang"></div>
     <h1><span data-ic="alpha"></span>LPHA<br><span data-i18n="ad.login">Аналитика</span></h1>
     <input id="pin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off" autofocus>
+    <input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="Код из приложения" data-i18n-ph="tf.ph" autocomplete="one-time-code" hidden>
     <p id="loginErr"></p>
     <button class="go" data-i18n="st.enter">Войти</button>
   </form>
@@ -268,6 +299,7 @@ ul.rules b{color:var(--brown)}
 <script src="icons.js"></script>
 <script src="i18n.js"></script>
 <script src="dialog.js"></script>
+<script src="qr.js"></script>
 <script src="/admin.js"></script>
 <script src="/admin-shop.js"></script>
 </body>

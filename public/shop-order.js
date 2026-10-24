@@ -12,7 +12,8 @@ function render(o) {
   const I = o.info || {}, dl = o.delivery === 'delivery';
   const wa = I.whatsapp ? `https://wa.me/${encodeURIComponent(I.whatsapp)}?text=${encodeURIComponent(tp('so.wa', { n: o.number }))}` : '';
   const items = `<div class="list">${o.items.map(i => `<div class="row"><span>${i.qty} × ${esc(i.name)}<small>${esc([i.color, i.size].filter(Boolean).join(' · '))}</small></span><span>${fmt(i.unit * i.qty)}</span></div>`).join('')}
-    <div class="row sum"><span>${t('cart.total')}</span><span>${fmt(o.total)}</span></div></div>`;
+    <div class="row sum"><span>${t('cart.total')}</span><span>${fmt(o.total)}</span></div>
+    ${o.member && o.cashback ? `<div class="row club"><span>${t(o.cashbackDone ? 'so.club.done' : 'so.club.wait')}</span><span>+${o.cashback}</span></div>` : ''}</div>`;
   const back = `<a class="back" href="/shop.html">← ${t('so.back')}</a>`;
 
   if (o.status === 'awaiting_payment') {

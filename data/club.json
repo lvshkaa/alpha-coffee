@@ -3,5 +3,7 @@
   "cashbackPercent": 5,
   "maxBonusPercent": 50,
   "freeSyrup": true,
-  "syrupAddonId": "syrup"
+  "syrupAddonId": "syrup",
+  "shopCashbackPercent": 3,
+  "shopMaxBonusPercent": 30
 }

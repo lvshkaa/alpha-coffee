@@ -1,6 +1,6 @@
 // Service worker Alpha: сайт открывается без сети, меню берётся из последней копии, показывает push.
 // Страницы и скрипты берутся из сети (свежая версия сразу после выкладки), копия нужна только при обрыве связи.
-const CACHE = 'ds-v3';
+const CACHE = 'ds-v4';
 const SHELL = ['/', '/track.html', '/offline.html', '/shop.css', '/config.js', '/pwa.js', '/index-nav.js', '/icons.js', '/i18n.js',
   '/app.js', '/qr.js', '/dialog.js', '/track.js', '/shop.html', '/shop.js', '/shop-order.html', '/shop-order.js', '/sound.js', '/favicon.svg', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/badge-96.png'];
 // гостевые данные: при обрыве связи показываем последнюю копию

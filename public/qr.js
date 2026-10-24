@@ -1,7 +1,13 @@
-// QR-код карты клуба без сторонних библиотек: версия 3 (29×29), уровень коррекции M (~15%), байтовый режим, до 42 байт.
+// QR без сторонних библиотек: уровень коррекции M (~15%), байтовый режим, маска 0.
+// Версия 3 (29×29, до 42 байт) для карты клуба, версия 4 (33×33, до 62 байт) для ссылки Google Authenticator.
 // window.qrMatrix(text) → массив строк из 0/1; window.qrSvg(text, color) → SVG с отступом 4 модуля.
 (function () {
-  const SIZE = 29, DATA_CW = 44, ECC_CW = 26;
+  // версия: размер, блоки данных (кодовых слов в блоке), коррекция на блок, центр выравнивающего узора
+  const VERSIONS = [
+    { v: 3, size: 29, blocks: [44], ecc: 26, align: 22, cap: 42 },
+    { v: 4, size: 33, blocks: [32, 32], ecc: 18, align: 26, cap: 62 }
+  ];
+  const pick = n => { const V = VERSIONS.find(x => n <= x.cap); if (!V) throw new Error('QR: слишком длинный текст'); return V; };
 
   // поле GF(256) с образующим многочленом 0x11d и коды Рида — Соломона
   const EXP = new Array(512), LOG = new Array(256);
@@ -28,7 +34,7 @@
 
   function codewords(text) {
     const bytes = [...new TextEncoder().encode(text)];
-    if (bytes.length > 42) throw new Error('QR: слишком длинный текст');
+    const V = pick(bytes.length), DATA_CW = V.blocks.reduce((a, b) => a + b, 0);
     const bits = [];
     const put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
     put(0b0100, 4); put(bytes.length, 8); bytes.forEach(b => put(b, 8));
@@ -37,10 +43,18 @@
     const data = [];
     for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
     for (let pad = 0; data.length < DATA_CW; pad ^= 1) data.push(pad ? 0x11 : 0xec);
-    return data.concat(rsEncode(data, ECC_CW));
+    // делим на блоки, у каждого своя коррекция; в QR кладём их вперемешку: 1-й байт каждого блока, 2-й…
+    const blocks = []; let at = 0;
+    for (const n of V.blocks) { blocks.push(data.slice(at, at + n)); at += n; }
+    const eccs = blocks.map(b => rsEncode(b, V.ecc));
+    const out = [];
+    for (let i = 0; i < Math.max(...V.blocks); i++) blocks.forEach(b => { if (i < b.length) out.push(b[i]); });
+    for (let i = 0; i < V.ecc; i++) eccs.forEach(e => out.push(e[i]));
+    return out;
   }
 
   function qrMatrix(text) {
+    const V = pick(new TextEncoder().encode(text).length), SIZE = V.size;
     const m = Array.from({ length: SIZE }, () => new Array(SIZE).fill(null)); // null = место для данных
     const set = (r, c, v) => { m[r][c] = v ? 1 : 0; };
     // поисковые узоры с белой рамкой
@@ -54,10 +68,10 @@
     }
     // синхронизирующие линии
     for (let i = 8; i < SIZE - 8; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
-    // выравнивающий узор версии 3: центр (22, 22)
-    for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) set(22 + r, 22 + c, Math.max(Math.abs(r), Math.abs(c)) !== 1);
+    // выравнивающий узор: версия 3 — центр (22, 22), версия 4 — (26, 26)
+    for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) set(V.align + r, V.align + c, Math.max(Math.abs(r), Math.abs(c)) !== 1);
     // тёмный модуль и место под формат (заполним ниже)
-    set(4 * 3 + 9, 8, 1);
+    set(4 * V.v + 9, 8, 1);
     for (let i = 0; i < 9; i++) { if (m[8][i] === null) m[8][i] = 0; if (m[i][8] === null) m[i][8] = 0; }
     for (let i = 0; i < 8; i++) { if (m[8][SIZE - 1 - i] === null) m[8][SIZE - 1 - i] = 0; if (m[SIZE - 1 - i][8] === null) m[SIZE - 1 - i][8] = 0; }
     const reserved = m.map(row => row.map(v => v !== null));
@@ -92,7 +106,7 @@
   }
 
   function qrSvg(text, color) {
-    const m = qrMatrix(text), q = 4, n = SIZE + q * 2;
+    const m = qrMatrix(text), q = 4, n = m.length + q * 2;
     let d = '';
     m.forEach((row, r) => row.forEach((v, c) => { if (v) d += `M${c + q} ${r + q}h1v1h-1z`; }));
     return `<svg class="qr" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="QR"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="${color || '#000'}"/></svg>`;

@@ -63,6 +63,7 @@ const ERR = {
   codeSent: ['Код уже отправлен. Повторить можно через минуту.', 'Код жіберілді. Бір минуттан кейін қайталауға болады.', 'The code was already sent. You can resend it in a minute.'],
   smsFail: ['Не удалось отправить SMS. Попробуйте позже.', 'SMS жіберілмеді. Кейінірек қайталаңыз.', 'Could not send the SMS. Please try later.'],
   codeExpired: ['Код истёк. Запросите новый.', 'Кодтың мерзімі өтті. Жаңасын сұраңыз.', 'The code has expired. Request a new one.'],
+  smsOff: ['Вход по SMS отключён: введите номер в разделе «Клуб» и получите карту с QR.', 'SMS арқылы кіру өшірулі: «Клуб» бөлімінде нөміріңізді енгізіп, QR бар карта алыңыз.', 'SMS sign-in is off: enter your number in the Club section to get a QR card.'],
   tooManyAttempts: ['Слишком много попыток. Запросите новый код.', 'Әрекет тым көп. Жаңа код сұраңыз.', 'Too many attempts. Request a new code.'],
   wrongCode: ['Неверный код', 'Код дұрыс емес', 'Wrong code'],
   noOrder: ['Заказ не найден', 'Тапсырыс табылмады', 'Order not found'],
@@ -95,6 +96,8 @@ const catName = new Map(baseMenu.categories.map(c => [c.id, c.name]));
 
 // --- подключаемые провайдеры: payments/<имя>.js и sms/<имя>.js ---
 function loadProvider(dir, name, what) {
+  // автотесты подставляют свой провайдер с подписью (только NODE_ENV=test)
+  if (dir === 'payments' && process.env.NODE_ENV === 'test' && process.env.TEST_PAYMENT_PROVIDER_FILE) return require(process.env.TEST_PAYMENT_PROVIDER_FILE);
   if (!/^[a-z0-9-]+$/.test(name) || !fs.existsSync(path.join(__dirname, dir, name + '.js'))) {
     console.error(`Нет ${what} "${name}" в папке ${dir}/`); process.exit(1);
   }
@@ -124,17 +127,32 @@ const hashPin = pin => crypto.createHmac('sha256', PIN_SECRET).update(String(pin
 // PIN сотрудника хранится ещё и в зашифрованном виде (AES-256-GCM), чтобы владелец мог напомнить его, если не записали
 const PIN_KEY = crypto.createHash('sha256').update(PIN_SECRET + ':enc').digest();
 function encPin(pin) {
-  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', PIN_KEY, iv);
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', PIN_KEY, iv, { authTagLength: 16 });
   const ct = Buffer.concat([c.update(String(pin), 'utf8'), c.final()]);
   return [iv, c.getAuthTag(), ct].map(b => b.toString('hex')).join(':');
 }
 function decPin(str) {
   try {
     const [iv, tag, ct] = String(str).split(':').map(h => Buffer.from(h, 'hex'));
-    const c = crypto.createDecipheriv('aes-256-gcm', PIN_KEY, iv); c.setAuthTag(tag);
+    const c = crypto.createDecipheriv('aes-256-gcm', PIN_KEY, iv, { authTagLength: 16 }); c.setAuthTag(tag);
     return Buffer.concat([c.update(ct), c.final()]).toString('utf8');
   } catch { return null; }
 }
+// второй шаг входа владельца: код из Google Authenticator. Ключ хранится в базе зашифрованным.
+// Потеряли телефон: в Render → Environment ставят ADMIN_TOTP_OFF=1, входят по PIN и подключают новый телефон.
+const totp = require('./lib/totp');
+const TOTP_OFF = process.env.ADMIN_TOTP_OFF === '1';
+const metaSet = (k, v) => (v === null ? P('DELETE FROM meta WHERE key = ?').run(k) : P('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(k, v));
+const totpSecret = () => { const e = metaGet('totp_secret'); return e ? decPin(e) : null; };
+const totpOn = () => !TOTP_OFF && !!totpSecret();
+// код принят: запоминаем шаг времени, чтобы тот же код нельзя было использовать второй раз
+function totpCheck(secret, code) {
+  const step = totp.verify(secret, code, +(metaGet('totp_last') || -1));
+  if (step === null) return false;
+  metaSet('totp_last', String(step));
+  return true;
+}
+
 // первый запуск: STAFF_PIN становится PIN менеджера; бариста владелец заводит в аналитике
 if (P('SELECT COUNT(*) n FROM staff').get().n === 0) {
   P('INSERT INTO staff (name, pin_hash, role, active, created_at, pin_enc) VALUES (?,?,?,?,?,?)').run('Менеджер', hashPin(STAFF_PIN), 'manager', 1, Date.now(), encPin(STAFF_PIN));
@@ -328,6 +346,44 @@ function markPaid(token) {
   });
 }
 
+// --- подтверждение оплаты от провайдера (Kaspi): подпись проверил провайдер, здесь сверяем сам платёж ---
+// Заказ оплачивается, только если сумма (и номер платежа, если провайдер его даёт) совпадают с заказом.
+// Одно уведомление дважды не обрабатывается; если провайдер умеет checkPayment, статус перепроверяется запросом в Kaspi.
+db.exec(`CREATE TABLE IF NOT EXISTS payment_events (
+  id TEXT PRIMARY KEY, order_token TEXT NOT NULL, amount INTEGER, result TEXT NOT NULL, at INTEGER NOT NULL
+)`);
+async function confirmPayment(ev, req) {
+  const token = String(ev && ev.token || '');
+  if (!/^[a-f0-9]{8,40}$/.test(token)) throw new Error('неизвестный заказ в уведомлении');
+  const isShop = shop.hasOrder(token);
+  const o = isShop ? shop.payable(token) : (r => r && { amount: r.payable, externalId: r.external_id })(P("SELECT payable, external_id FROM orders WHERE token = ? AND payment = 'online'").get(token));
+  if (!o) throw new Error('заказ ' + token + ' не найден или не онлайн');
+  const eventId = ev.eventId ? String(ev.eventId).slice(0, 120) : null;
+  if (eventId && P('SELECT 1 FROM payment_events WHERE id = ?').get(eventId)) return 'duplicate';
+  const log = result => { if (eventId) P('INSERT OR IGNORE INTO payment_events (id, order_token, amount, result, at) VALUES (?,?,?,?,?)').run(eventId, token, Math.round(Number(ev.amount)) || null, result, Date.now()); return result; };
+  if (!ev.paid) return log('not_paid');
+  const amount = Number(ev.amount);
+  const problem = !Number.isFinite(amount) ? 'в уведомлении нет суммы'
+    : Math.round(amount) !== o.amount ? `сумма ${amount} ≠ ${o.amount}`
+    : ev.currency && String(ev.currency).toUpperCase() !== 'KZT' ? 'валюта ' + ev.currency
+    : ev.externalId && o.externalId && String(ev.externalId) !== String(o.externalId) ? 'другой номер платежа' : null;
+  if (problem) {
+    console.error('Оплата не принята:', token, problem);
+    audit('payments', 'pay.mismatch', `${isShop ? 'шоурум' : 'кофейня'} ${token}: ${problem}`, req);
+    return log('mismatch');
+  }
+  if (typeof provider.checkPayment === 'function') {
+    const c = await provider.checkPayment({ token, externalId: o.externalId });
+    if (!c || !c.paid || Math.round(Number(c.amount)) !== o.amount) {
+      audit('payments', 'pay.mismatch', `${token}: перепроверка в Kaspi не подтвердила оплату`, req);
+      return log('mismatch');
+    }
+  }
+  if (isShop) shop.markPaid(token); else markPaid(token);
+  audit('payments', 'pay.ok', `${isShop ? 'шоурум' : 'кофейня'} ${token}: ${o.amount} ₸`, req);
+  return log('paid');
+}
+
 // --- обслуживание: раз в 30 секунд, а не на каждый запрос ---
 function maintenance() {
   try {
@@ -420,6 +476,14 @@ const sessionCookie = (req, value, maxAgeSec) =>
   `${SESSION_COOKIE(req)}=${value}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSec}${isHttps(req) ? '; Secure' : ''}`;
 // клуб без SMS: карта с QR, бонусы тратятся только на кассе (lib/clubcard.js)
 const clubcard = require('./lib/clubcard').createClubCard({ db, tx, P, clean, normPhone, sha, limits, clientIp, adjustBonus, audit, club, legalVersion: company.legalVersion, SESSION_TTL, sessionCookie });
+// вход в клуб по SMS выключен (решение 2026-10-23: клуб по карте с QR). Включается только SMS_LOGIN=1 при настоящем SMS-провайдере.
+// Без этого старые SMS-сессии удаляются: иначе по номеру можно было бы войти в чужой аккаунт и тратить бонусы онлайн.
+const SMS_LOGIN = process.env.SMS_LOGIN === '1';
+if (!SMS_LOGIN) P("DELETE FROM sessions WHERE kind != 'card'").run();
+const devices = require('./lib/devices').createDevices({ db, P, sha, metaGet, metaSet, clientIp, limits, audit });
+// общий клуб: бонусы за одежду и списание в шоуруме (проценты для одежды свои, см. data/club.json)
+shop.setClub({ lookup: clubcard.lookup, byPhone: clubcard.byPhone, view: clubcard.view, spendCheck: clubcard.spendCheck, adjustBonus,
+  cashbackPercent: club.shopCashbackPercent ?? club.cashbackPercent, maxBonusPercent: club.shopMaxBonusPercent ?? club.maxBonusPercent });
 
 const addonPrice = (a, member) => (member && club.freeSyrup && a.id === club.syrupAddonId ? 0 : a.price);
 const itemLabel = (item, lang) => item['name_' + lang] || item.name;
@@ -545,7 +609,7 @@ function jsonLd(base) {
     potentialAction: { '@type': 'OrderAction', target: { '@type': 'EntryPoint', urlTemplate: base + '/#menu', actionPlatform: 'http://schema.org/DesktopWebPlatform' }, deliveryMethod: 'http://purl.org/goodrelations/v1#DeliveryModePickUp' },
     department: locations.map(l => ({
       '@type': 'CafeOrCoffeeShop', name: 'Alpha ' + l.address, image: base + '/icons/icon-512.png',
-      address: { '@type': 'PostalAddress', streetAddress: l.address + (l.sub ? ', ' + l.sub : ''), addressLocality: 'Астана', addressCountry: 'KZ' },
+      address: { '@type': 'PostalAddress', streetAddress: l.address + (l.sub ? ', ' + l.sub : ''), addressLocality: 'Петропавловск', addressCountry: 'KZ' },
       openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], opens: l.open, closes: l.close }]
     }))
   };
@@ -590,14 +654,15 @@ async function api(req, res, url) {
   if (req.method === 'GET' && p === '/api/config') {
     return send(200, {
       onlinePayment: !!provider, paymentLabel: provider?.label || '', demoPayment: provider?.name === 'mock', demo: DEMO,
-      club: { name: club.name, cashbackPercent: club.cashbackPercent, maxBonusPercent: club.maxBonusPercent, freeSyrup: club.freeSyrup, syrupAddonId: club.syrupAddonId },
-      demoSms: smsAllowed && !!sms.demo,
+      club: { name: club.name, cashbackPercent: club.cashbackPercent, maxBonusPercent: club.maxBonusPercent, shopCashbackPercent: club.shopCashbackPercent ?? club.cashbackPercent, shopMaxBonusPercent: club.shopMaxBonusPercent ?? club.maxBonusPercent, freeSyrup: club.freeSyrup, syrupAddonId: club.syrupAddonId },
+      demoSms: SMS_LOGIN && smsAllowed && !!sms.demo,
       push: { key: vapid.publicKey },
       company: { name: company.name, bin: company.bin, address: company.address, phone: company.phone, email: company.email, storage: company.storage, legalVersion: company.legalVersion, draft: !!company.draft }
     });
   }
 
   // ---- клуб: вход по телефону и коду ----
+  if (!SMS_LOGIN && (p === '/api/auth/request' || p === '/api/auth/verify')) return send(404, { error: E(req, 'smsOff') });
   if (req.method === 'POST' && p === '/api/auth/request') {
     const reqBody = await readBody(req);
     const phone = normPhone(reqBody.phone);
@@ -814,12 +879,15 @@ async function api(req, res, url) {
   // уведомление от настоящего провайдера об оплате
   if (req.method === 'POST' && p === '/api/payments/webhook') {
     if (!provider || provider.name === 'mock') return send(404, { error: 'Не найдено' });
+    if (limits.hit('webhook-ip:' + clientIp(req), 60e3, 120)) return send(429, { error: 'too many' });
     try {
-      const { token, paid } = await provider.handleWebhook(req, await readRaw(req));
-      if (paid) { if (shop.hasOrder(token)) shop.markPaid(token); else markPaid(token); }
-      return send(200, { ok: true });
+      const ev = await provider.handleWebhook(req, await readRaw(req));
+      const result = await confirmPayment(ev, req);
+      // несовпадение суммы не исправится повтором: отвечаем 200, чтобы провайдер не слал его снова, но заказ не оплачиваем
+      return send(200, { ok: result === 'paid' || result === 'duplicate' || result === 'not_paid', result });
     } catch (e) {
       console.error('Webhook отклонён:', e.message);
+      audit('payments', 'pay.rejected', e.message, req);
       return send(400, { error: 'invalid' });
     }
   }
@@ -839,6 +907,9 @@ async function api(req, res, url) {
     const ipKey = 'stafflogin:' + clientIp(req);
     // два замка: по адресу и общий (его не обойти сменой адреса); окно 15 минут
     if (limits.count(ipKey, 300e3) >= 8 || limits.count('stafflogin:*', 900e3) >= 60) return send(429, { error: 'Слишком много попыток. Подождите 5 минут.' });
+    // доверенные устройства: с неодобренного устройства PIN даже не проверяем
+    const gate = devices.gate(req);
+    if (gate) return send(gate.status, gate.body);
     const body = await readBody(req);
     const pin = String(body.pin || '').trim();
     const row = (pin.length >= 4 && pin.length <= 32) ? P('SELECT * FROM staff WHERE pin_hash = ? AND active = 1').get(hashPin(pin)) : null;
@@ -853,11 +924,13 @@ async function api(req, res, url) {
       P('INSERT INTO staff_sessions (token_hash, staff_id, shift_id, expires_at) VALUES (?,?,?,?)').run(sha(token), row.id, id, now + STAFF_SESSION_TTL);
       return id;
     });
+    devices.seen(req, row.name);
     return send(200, { token, staff: { id: row.id, name: row.name, role: row.role }, shift: { id: shiftId, locationId: locId, startedAt: now } });
   }
   if (p.startsWith('/api/staff/')) {
     const me = staffFrom(req);
     if (!me) return send(401, { error: 'Нужен вход' });
+    if (!devices.allowed(req)) return send(403, { code: 'device', error: 'Это устройство не одобрено для входа персонала' });
     const eff = me.loc === 'all' ? null : me.loc; // бариста видит только кофейню своей смены
     // продавец шоурума: только заказы шоурума и продажа в зале; кофейня, расходники и команда ему закрыты
     if (await shop.seller(req, res, p, send, me)) return;
@@ -929,11 +1002,21 @@ async function api(req, res, url) {
   }
 
   // ---- владелец: вход по PIN, дальше работает токен (PIN в браузере не хранится) ----
+  // экрану входа нужно знать, показывать ли поле для кода из приложения
+  if (req.method === 'GET' && p === '/api/admin/login-info') return send(200, { totp: totpOn() });
   if (req.method === 'POST' && p === '/api/admin/login') {
     const ipKey = 'adminlogin:' + clientIp(req);
-    if (limits.count(ipKey, 300e3) >= 8 || limits.count('adminlogin:*', 900e3) >= 30) return send(429, { error: 'Слишком много попыток. Подождите 5 минут.' });
+    // общий замок защищает PIN от подбора с разных адресов, но им же можно запереть владельца. С кодом из телефона
+    // одного PIN мало, поэтому общий замок не нужен и остаётся только замок по адресу
+    if (limits.count(ipKey, 300e3) >= 8 || (!totpOn() && limits.count('adminlogin:*', 900e3) >= 30)) return send(429, { error: 'Слишком много попыток. Подождите 5 минут.' });
     const body = await readBody(req);
-    if (!same(String(body.pin || ''), ADMIN_PIN)) { limits.fail(ipKey, 300e3); limits.fail('adminlogin:*', 900e3); audit('admin?', 'admin.login.fail', '', req); return send(401, { error: 'Неверный PIN' }); }
+    // при включённом втором шаге PIN и код проверяются вместе, а ответ одинаковый: по нему не понять, что из двух неверно
+    const pinOk = same(String(body.pin || ''), ADMIN_PIN);
+    const codeOk = !totpOn() || (pinOk && totpCheck(totpSecret(), body.code));
+    if (!pinOk || !codeOk) {
+      limits.fail(ipKey, 300e3); limits.fail('adminlogin:*', 900e3); audit('admin?', 'admin.login.fail', pinOk ? 'код' : '', req);
+      return send(401, { error: totpOn() ? 'Неверный PIN или код из приложения' : 'Неверный PIN' });
+    }
     limits.reset(ipKey);
     const token = mintToken('a', 0, '', ADMIN_SESSION_TTL, sha(ADMIN_PIN).slice(0, 8));
     P('INSERT INTO admin_sessions (token_hash, expires_at) VALUES (?,?)').run(sha(token), Date.now() + ADMIN_SESSION_TTL);
@@ -1129,6 +1212,37 @@ async function api(req, res, url) {
     }
 
     // журнал, состояние системы, резервная копия
+    if (await devices.admin(req, p, send, readBody)) return;
+    // второй шаг входа: подключение телефона (ключ ждёт подтверждения кодом), отключение только с кодом
+    if (p.startsWith('/api/admin/2fa')) {
+      if (req.method === 'GET' && p === '/api/admin/2fa') return send(200, { enabled: !!totpSecret(), active: totpOn(), envOff: TOTP_OFF });
+      const b = req.method === 'POST' ? await readBody(req) : {};
+      if (limits.hit('2fa:' + clientIp(req), 300e3, 20)) return send(429, { error: 'Слишком много попыток. Подождите 5 минут.' });
+      if (req.method === 'POST' && p === '/api/admin/2fa/setup') {
+        if (totpSecret() && !TOTP_OFF) return send(409, { error: 'Уже подключено. Сначала отключите.' });
+        const secret = totp.newSecret();
+        metaSet('totp_pending', encPin(secret));
+        return send(200, { secret, uri: totp.uri(secret) });
+      }
+      if (req.method === 'POST' && p === '/api/admin/2fa/enable') {
+        const pend = metaGet('totp_pending') ? decPin(metaGet('totp_pending')) : null;
+        if (!pend) return send(400, { error: 'Сначала нажмите «Подключить телефон»' });
+        if (totp.verify(pend, b.code) === null) return send(400, { error: 'Код не подошёл. Проверьте время на телефоне и введите свежий код' });
+        metaSet('totp_secret', encPin(pend)); metaSet('totp_pending', null); metaSet('totp_last', null);
+        audit('admin', 'admin.2fa.on', '', req);
+        return send(200, { ok: true });
+      }
+      if (req.method === 'POST' && p === '/api/admin/2fa/disable') {
+        const sec = totpSecret();
+        if (!sec) return send(200, { ok: true });
+        // без телефона отключить нельзя (кроме ADMIN_TOTP_OFF=1 в Render): иначе украденная сессия сняла бы защиту
+        if (!TOTP_OFF && !totpCheck(sec, b.code)) return send(400, { error: 'Введите действующий код из приложения' });
+        metaSet('totp_secret', null); metaSet('totp_last', null);
+        audit('admin', 'admin.2fa.off', TOTP_OFF ? 'ADMIN_TOTP_OFF' : '', req);
+        return send(200, { ok: true });
+      }
+      return send(404, { error: 'Не найдено' });
+    }
     if (req.method === 'GET' && p === '/api/admin/audit') {
       const rows = P('SELECT at, actor, action, detail, ip FROM audit ORDER BY id DESC LIMIT ?').all(Math.min(+url.searchParams.get('limit') || 50, 200));
       return send(200, rows);

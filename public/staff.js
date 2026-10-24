@@ -11,7 +11,9 @@ let MENU_CATS = [];
 let ME = null, orders = [], timer, LOCS = {}, ITEMS = {}, ADDONS = {}, seen = null, lastRemind = 0, pollN = 0;
 let sound = store.get('ds_snd', 'on') !== 'off';
 
-const api = (url, opt = {}) => fetch(url, { ...opt, headers: { 'Content-Type': 'application/json', 'x-staff-token': token } });
+// код этого устройства для режима «персонал входит только с одобренных устройств» (случайный, хранится в браузере)
+const DEVICE = (() => { try { let d = localStorage.getItem('st_dev'); if (!/^[a-f0-9]{32}$/.test(d || '')) { d = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('st_dev', d); } return d; } catch { return ''; } })();
+const api = (url, opt = {}) => fetch(url, { ...opt, headers: { 'Content-Type': 'application/json', 'x-staff-token': token, 'x-staff-device': DEVICE } });
 
 // ---------- звук ----------
 function setSndLabels() {
@@ -142,9 +144,13 @@ $('#loginForm').onsubmit = async e => {
   DSSound.unlock();
   const pin = $('#pin').value.trim(), locationId = $('#loginLoc').value;
   if (!locationId) { $('#loginErr').textContent = tp('st.chooseloc'); return; }
-  const r = await fetch('/api/staff/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, locationId }) });
+  const r = await fetch('/api/staff/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-staff-device': DEVICE }, body: JSON.stringify({ pin, locationId }) });
   if (r.ok) { const d = await r.json(); token = d.token; ST.setItem('ds_stoken', token); DSSound.play('ok'); enter(); }
-  else { $('#loginErr').textContent = r.status === 429 ? tp('st.toomany') : r.status === 400 ? tp('st.chooseloc') : tp('st.badpin'); $('#pin').value = ''; }
+  else {
+    const j = await r.json().catch(() => ({}));
+    $('#loginErr').textContent = j.code === 'device' ? tp('dv.blocked', { c: j.device || '—' }) : r.status === 429 ? tp('st.toomany') : r.status === 400 ? tp('st.chooseloc') : tp('st.badpin');
+    $('#pin').value = '';
+  }
 };
 
 (async function init() {
@@ -230,7 +236,7 @@ function renderClubTill() {
   const c = CT;
   $('#clubOut').innerHTML = `${ctMsg ? `<div class="ctok">${esc(ctMsg)}</div>` : ''}
     <div class="ctcard"><div class="nm">${esc(c.name || tp('cl.guestname'))}<span class="ctby ${c.byQr ? 'qr' : 'ph'}">${tp(c.byQr ? 'ct.byqr' : 'ct.byphone')}</span></div>
-      <div class="ph">${esc(c.phone)}</div><div class="bal">${ctNum(c.bonus)} <small>${tp('cl.bonuses')}</small></div></div>
+      <div class="ph">${esc(c.phone)}${c.cardAt ? ' · ' + tp('sa.club.since', { d: new Date(c.cardAt).toLocaleDateString() }) : ''}</div><div class="bal">${ctNum(c.bonus)} <small>${tp('cl.bonuses')}</small></div></div>
     <label class="ctsum">${tp('ct.check')}<input id="ctCheck" type="number" inputmode="numeric" min="1" placeholder="0 ₸"></label>
     <div class="ctacts"><button type="button" class="main" id="ctEarn">${tp('ct.earn')}</button><button type="button" id="ctSpend" ${c.byQr && c.bonus > 0 ? '' : 'disabled'}>${tp('ct.spend')}</button></div>
     <p class="ctnote">${tp(c.byQr ? 'ct.note.qr' : 'ct.note.phone')}</p>

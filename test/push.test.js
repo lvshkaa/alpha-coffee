@@ -58,7 +58,7 @@ describe('шифрование и подпись Web Push', () => {
 
 describe('API push, рассылки, приложение', () => {
   let S, A;
-  before(async () => { S = await startServer({ PUSH_DRY_RUN: '1' }); A = await adminHeaders(S.call); });
+  before(async () => { S = await startServer({ PUSH_DRY_RUN: '1', SMS_LOGIN: '1' }); A = await adminHeaders(S.call); });
   after(() => S.stop());
 
   test('открытый ключ VAPID отдаётся в настройках', async () => {

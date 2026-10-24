@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { startServer, adminHeaders, orderBody } = require('./helpers');
 
 let S, A;
-before(async () => { S = await startServer(); A = await adminHeaders(S.call); });
+before(async () => { S = await startServer({ SMS_LOGIN: '1' }); A = await adminHeaders(S.call); });
 after(() => S.stop());
 
 describe('публичные данные', () => {
@@ -130,7 +130,7 @@ describe('аналитика владельца', () => {
 
 describe('меню владельца', () => {
   test('владелец добавляет и удаляет свою позицию, CSV отдаётся как текст', async () => {
-    const s = await startServer();
+    const s = await startServer({ SMS_LOGIN: '1' });
     try {
       const A = await adminHeaders(s.call);
       const add = await s.call('POST', '/api/admin/menu/items', { category: 'coffee', name: 'Тест-латте', variants: [{ label: '0,3', price: 999 }] }, A);
@@ -149,7 +149,7 @@ describe('меню владельца', () => {
 
 describe('точка бариста', () => {
   test('бариста с закреплённой точкой входит только на неё; смена точки сбрасывает вход', async () => {
-    const s = await startServer();
+    const s = await startServer({ SMS_LOGIN: '1' });
     try {
       const A = await adminHeaders(s.call);
       const c = await s.call('POST', '/api/admin/staff', { name: 'Аян', role: 'barista', locationId: 'turan50' }, A);
@@ -168,7 +168,7 @@ describe('точка бариста', () => {
 
 describe('PIN сотрудников', () => {
   test('владелец может посмотреть PIN сотрудника', async () => {
-    const s = await startServer();
+    const s = await startServer({ SMS_LOGIN: '1' });
     try {
       const A = await adminHeaders(s.call);
       const c = await s.call('POST', '/api/admin/staff', { name: 'Дана', role: 'barista' }, A);
@@ -182,7 +182,7 @@ describe('PIN сотрудников', () => {
 
 describe('PIN на экране менеджера', () => {
   test('менеджер видит PIN только после ввода своего PIN, бариста не может', async () => {
-    const s = await startServer();
+    const s = await startServer({ SMS_LOGIN: '1' });
     try {
       const A = await adminHeaders(s.call);
       const c = await s.call('POST', '/api/admin/staff', { name: 'Ерлан', role: 'barista', locationId: 'turan50' }, A);
@@ -204,7 +204,7 @@ describe('вход переживает сброс базы', () => {
   test('подписанный токен работает без записи в базе, после выхода отзывается', async () => {
     const { DatabaseSync } = require('node:sqlite');
     const path = require('node:path');
-    const s = await startServer();
+    const s = await startServer({ SMS_LOGIN: '1' });
     try {
       const L = await s.call('POST', '/api/staff/login', { pin: '1234', locationId: 'all' });
       const H = { 'x-staff-token': L.json.token };

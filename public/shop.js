@@ -218,6 +218,7 @@ function renderCart() {
         <div class="qty"><button type="button" data-i="${i}" data-d="-1">−</button><b>${l.qty}</b><button type="button" data-i="${i}" data-d="1">+</button></div></div>
     </div>`).join('') + `
     <div class="total"><span>${t('cart.total')}</span><span>${fmt(total())}</span></div>
+    <div class="clubnote">${t('sh.club', { n: Math.floor(total() * ((CONFIG.club && CONFIG.club.shopCashbackPercent) ?? 3) / 100), p: (CONFIG.club && CONFIG.club.shopCashbackPercent) ?? 3 })} <a href="/?stay=1#club">${t('sh.clubjoin')}</a></div>
     <form class="form" id="orderForm" novalidate>
       <label>${t('cart.name')}<input name="name" autocomplete="name" maxlength="60" value="${esc(form.name)}" required></label>
       <label>${t('cart.phone')}<input name="phone" type="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" value="${esc(form.phone)}" required></label>

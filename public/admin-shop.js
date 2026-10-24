@@ -18,7 +18,11 @@
   const REASON = r => tp('sa.r.' + r);
   let DATA = null, pollT = null;
 
-  async function loadData() { DATA = await J(API + '/products'); return DATA; }
+  async function loadData() {
+    // проценты клуба для подсказок в чеке (публичные настройки сайта)
+    if (!window.CFG) window.CFG = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
+    DATA = await J(API + '/products'); return DATA;
+  }
   const catName = id => DATA?.categories.find(c => c.id === id)?.name || id;
 
   // ================= заказы с сайта =================
@@ -225,24 +229,49 @@
   }
 
   // ================= продажа в зале =================
-  let cart = [], pay = 'card', saleQ = '', lastSale = null;
+  let cart = [], pay = 'card', saleQ = '', lastSale = null, saleName = '', salePhone = '';
+  // клуб в чеке: найденная участница, код (QR или номер) и сколько бонусов списать
+  let clubM = null, clubCode = '', useBon = 0;
   async function sale() {
     await loadData();
     const el = $('#view-ssale');
     const prods = DATA.products.filter(p => p.active && (!saleQ || p.name.toLowerCase().includes(saleQ.toLowerCase())));
     const total = cart.reduce((s, l) => s + l.unit * l.qty, 0);
+    const maxBon = clubM && clubM.byQr ? Math.max(0, Math.min(clubM.bonus, Math.floor(total * clubM.maxBonusPercent / 100))) : 0;
+    useBon = Math.max(0, Math.min(useBon, maxBon));
+    const toPay = total - useBon, cb = clubM ? Math.floor(toPay * clubM.cashbackPercent / 100) : 0;
+    const cfg = window.CFG && window.CFG.club || {};
     el.innerHTML = `<div class="pos">
       <div class="card"><div class="bar"><h2>${t('sa.sale.pick')}</h2><input type="search" id="saleQ" placeholder="${esc(tp('sa.search'))}" value="${esc(saleQ)}"></div>
         <div class="pick">${prods.map(p => `<div class="pr"><b>${esc(p.name)} · ${fmt(p.price)}</b><div class="vs">${p.variants.map(v => `<button type="button" data-addv="${v.id}" ${v.stock > 0 ? '' : 'disabled'}>${esc(vname(v))} (${v.stock})</button>`).join('')}</div></div>`).join('') || `<p class="empty">${t('sh.none')}</p>`}</div></div>
       <div class="card receipt"><h2>${t('sa.sale.receipt')}</h2>
         ${cart.length ? cart.map((l, i) => `<div class="ln"><span>${esc(l.name)}<small>${esc(vname(l))}</small></span><input type="number" min="1" max="${l.stock}" value="${l.qty}" data-qty="${i}" aria-label="${esc(tp('sa.s.qty'))}"><input class="pr" type="number" min="0" max="${l.price}" value="${l.unit}" data-unit="${i}" aria-label="${esc(tp('sa.p.price'))}"><button type="button" data-del="${i}" aria-label="×">×</button></div>`).join('') : `<p class="empty">${t('sa.sale.empty')}</p>`}
+        <div class="clubbox"><span class="flabel">${t('sa.club.label')}</span>
+          ${clubM ? `<div class="clubm"><div><b>${esc(clubM.name || t('sa.club.noname'))}</b> <span>${esc(clubM.phone)}</span>
+              <small>${t('sa.club.bal', { n: clubM.bonus })}${clubM.cardAt ? ' · ' + t('sa.club.since', { d: new Date(clubM.cardAt).toLocaleDateString() }) : ''} · ${clubM.byQr ? t('ct.byqr') : t('ct.byphone')}</small></div>
+              <button type="button" class="btn sec" data-clubx>${t('sa.club.remove')}</button></div>
+            ${clubM.byQr ? (maxBon > 0 ? `<label class="usebon">${t('sa.club.use', { n: maxBon })}<input type="number" id="useBon" min="0" max="${maxBon}" value="${useBon || ''}" placeholder="0"><button type="button" class="btn sec" data-bonmax>${t('sa.club.max')}</button></label>` : `<small class="empty">${t(cart.length ? 'sa.club.nobon' : 'sa.club.addfirst')}</small>`)
+              : `<small class="empty">${t('sa.club.phoneonly')}</small>`}`
+          : `<div class="clubfind"><input id="clubCode" value="${esc(clubCode)}" placeholder="${esc(tp('ct.ph'))}" autocomplete="off"><button type="button" class="btn sec" data-clubfind>${t('ct.find')}</button></div>
+            <small class="empty">${t('sa.club.hint', { p: cfg.shopCashbackPercent ?? 3, m: cfg.shopMaxBonusPercent ?? 30 })}</small>`}
+          <p class="err" id="clubErr"></p></div>
         <div class="tot"><span>${t('cart.total')}</span><span>${fmt(total)}</span></div>
+        ${useBon ? `<div class="subtot"><span>${t('sa.club.minus')}</span><span>−${fmt(useBon)}</span></div><div class="tot"><span>${t('sa.club.topay')}</span><span>${fmt(toPay)}</span></div>` : ''}
+        ${cb ? `<div class="subtot"><span>${t('sa.club.cb')}</span><span>+${cb}</span></div>` : ''}
         <div class="seg">${['card', 'kaspi', 'cash'].map(p => `<button type="button" data-pay="${p}" class="${pay === p ? 'on' : ''}">${t('sa.pay.' + p)}</button>`).join('')}</div>
-        <div class="fgrid" style="grid-template-columns:1fr 1fr"><label>${t('cart.name')}<input id="saleName" maxlength="60" placeholder="${esc(tp('sa.sale.opt'))}"></label><label>${t('cart.phone')}<input id="salePhone" type="tel" placeholder="${esc(tp('sa.sale.opt'))}"></label></div>
+        <div class="fgrid" style="grid-template-columns:1fr 1fr"><label>${t('cart.name')}<input id="saleName" maxlength="60" value="${esc(saleName)}" placeholder="${esc(tp('sa.sale.opt'))}"></label><label>${t('cart.phone')}<input id="salePhone" type="tel" value="${esc(salePhone)}" placeholder="${esc(tp('sa.sale.opt'))}"></label></div>
         <p class="err" id="saleErr"></p>
-        <button class="btn" id="saleGo" style="width:100%;justify-content:center;margin-top:6px" ${cart.length ? '' : 'disabled'}>${ic('check')} ${t('sa.sale.go', { sum: fmt(total) })}</button>
-        ${lastSale ? `<p class="okmsg" style="margin-top:10px">${t('sa.sale.done', { sum: fmt(lastSale) })}</p>` : ''}
+        <button class="btn" id="saleGo" style="width:100%;justify-content:center;margin-top:6px" ${cart.length ? '' : 'disabled'}>${ic('check')} ${t('sa.sale.go', { sum: fmt(toPay) })}</button>
+        ${lastSale ? `<p class="okmsg" style="margin-top:10px">${t('sa.sale.done', { sum: fmt(lastSale.toPay ?? lastSale.total) })}${lastSale.bonus !== null && lastSale.bonus !== undefined ? ' ' + t('sa.club.done', { b: lastSale.bonusUsed, cb: lastSale.cashback, left: lastSale.bonus }) : ''}</p>` : ''}
         <p class="empty" style="margin-top:10px">${t('sa.sale.hint')}</p></div></div>`;
+    $('#saleName').oninput = e => { saleName = e.target.value; };
+    $('#salePhone').oninput = e => { salePhone = e.target.value; };
+    if ($('#clubCode')) {
+      $('#clubCode').oninput = e => { clubCode = e.target.value; };
+      // USB-сканер вводит текст QR и нажимает Enter
+      $('#clubCode').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); findClub(); } };
+    }
+    if ($('#useBon')) $('#useBon').onchange = e => { useBon = Math.max(0, Math.min(maxBon, Math.round(+e.target.value || 0))); sale(); };
     $('#saleQ').oninput = e => { saleQ = e.target.value; clearTimeout(sale.t); sale.t = setTimeout(() => sale().then(() => { const i = $('#saleQ'); i.focus(); i.setSelectionRange(saleQ.length, saleQ.length); }), 250); };
     el.onclick = async e => {
       const a = e.target.closest('[data-addv]');
@@ -254,14 +283,24 @@
       }
       const d = e.target.closest('[data-del]'); if (d) { cart.splice(+d.dataset.del, 1); return sale(); }
       const pb = e.target.closest('[data-pay]'); if (pb) { pay = pb.dataset.pay; return sale(); }
+      if (e.target.closest('[data-clubfind]')) return findClub();
+      if (e.target.closest('[data-clubx]')) { clubM = null; clubCode = ''; useBon = 0; return sale(); }
+      if (e.target.closest('[data-bonmax]')) { useBon = maxBon; return sale(); }
       if (e.target.closest('#saleGo')) {
         const btn = $('#saleGo'); btn.disabled = true;
         try {
-          const r = await post(API + '/sale', { payment: pay, name: $('#saleName').value, phone: $('#salePhone').value, items: cart.map(l => ({ variantId: l.variantId, qty: l.qty, unit: l.unit })) });
-          lastSale = r.total; cart = []; sale();
+          const r = await post(API + '/sale', { payment: pay, name: saleName, phone: salePhone, club: clubM ? clubM.ref : undefined, useBonus: useBon || undefined,
+            items: cart.map(l => ({ variantId: l.variantId, qty: l.qty, unit: l.unit })) });
+          lastSale = r; cart = []; saleName = salePhone = clubCode = ''; clubM = null; useBon = 0; sale();
         } catch (ex) { $('#saleErr').textContent = ex.message; btn.disabled = false; }
       }
     };
+    async function findClub() {
+      const code = ($('#clubCode') || {}).value || clubCode;
+      if (!code.trim()) return;
+      try { clubM = await post(API + '/club', { code }); useBon = 0; lastSale = null; sale(); }
+      catch (ex) { $('#clubErr').textContent = ex.message; }
+    }
     el.onchange = e => {
       const qn = e.target.closest('[data-qty]'); if (qn) { const l = cart[+qn.dataset.qty]; l.qty = Math.max(1, Math.min(l.stock, +qn.value || 1)); return sale(); }
       const un = e.target.closest('[data-unit]'); if (un) { const l = cart[+un.dataset.unit]; l.unit = Math.max(0, Math.min(l.price, Math.round(+un.value || 0))); return sale(); }
@@ -351,7 +390,8 @@
         <div class="card"><h2>${t('sx.top')}</h2>${s.top.length ? `<div class="list">${s.top.map(x => `<div><div class="r"><span>${esc(x.name)}</span><i>${t('sx.pcs', { n: x.qty })} · ${fmt(x.revenue)}</i></div><div class="meter"><div style="width:${x.revenue / topMax * 100}%"></div></div></div>`).join('')}</div>` : `<p class="empty">${t('sx.nosales')}</p>`}</div>
         <div class="card"><h2>${t('sx.cats')}</h2>${s.categories.length ? `<div class="list">${s.categories.map(c => `<div class="r"><span>${esc(c.name)}</span><i>${t('sx.pcs', { n: c.qty })} · ${fmt(c.revenue)}</i></div>`).join('')}</div>` : `<p class="empty">${t('sx.nosales')}</p>`}
           ${s.sizes.length ? `<h2 style="margin-top:18px">${t('sx.sizes')}</h2><div class="list">${s.sizes.map(x => `<div><div class="r"><span>${esc(x.size)}</span><i>${t('sx.pcs', { n: x.qty })}</i></div><div class="meter"><div style="width:${x.qty / sizeMax * 100}%"></div></div></div>`).join('')}</div>` : ''}</div>
-        <div class="card"><h2>${t('sx.pay')}</h2>${Object.keys(s.pay).length ? `<div class="list">${Object.entries(s.pay).sort((a, b) => b[1].sum - a[1].sum).map(([k, p]) => `<div><div class="r"><span>${t('sx.pay.' + k)}</span><i>${p.n} · ${fmt(p.sum)} · ${Math.round(p.sum / payTotal * 100)}%</i></div><div class="meter"><div style="width:${p.sum / payTotal * 100}%"></div></div></div>`).join('')}</div>` : `<p class="empty">${t('sx.nosales')}</p>`}</div>
+        <div class="card"><h2>${t('sx.pay')}</h2>${Object.keys(s.pay).length ? `<div class="list">${Object.entries(s.pay).sort((a, b) => b[1].sum - a[1].sum).map(([k, p]) => `<div><div class="r"><span>${t('sx.pay.' + k)}</span><i>${p.n} · ${fmt(p.sum)} · ${Math.round(p.sum / payTotal * 100)}%</i></div><div class="meter"><div style="width:${p.sum / payTotal * 100}%"></div></div></div>`).join('')}</div>` : `<p class="empty">${t('sx.nosales')}</p>`}
+          ${s.club && s.club.orders ? `<p class="empty" style="margin-top:10px">${t('sx.club', { n: s.club.orders, s: fmt(s.club.spent), c: s.club.cashback })}</p>` : ''}</div>
         <div class="card"><h2>${t('sx.channel')}</h2><div class="list">${['online', 'store'].map(k => `<div><div class="r"><span>${t('sx.ch.' + k)}</span><i>${s.channel[k].n} · ${fmt(s.channel[k].sum)}</i></div><div class="meter"><div style="width:${s.channel[k].sum / chTotal * 100}%"></div></div></div>`).join('')}</div></div>
         <div class="card"><h2>${t('sx.low')}</h2>${s.low.length ? `<div class="list">${s.low.map(x => `<div class="r"><span>${esc(x.name)}<small style="display:block;color:var(--muted);font-weight:500">${esc(vname(x))}</small></span><i><b style="color:var(--red)">${t('sx.left', { n: x.stock })}</b><br>${t('sx.sold30', { n: x.sold30 })}</i></div>`).join('')}</div>` : `<p class="empty">${t('sx.nolow')}</p>`}</div>
         <div class="card"><h2>${t('sx.dead')}</h2>${s.dead.length ? `<div class="list">${s.dead.map(x => `<div class="r"><span>${esc(x.name)}<small style="display:block;color:var(--muted);font-weight:500">${x.lastSale ? t('sx.lastsale', { n: x.days }) : t('sx.never', { n: x.days })}</small></span><i>${t('sx.pcs', { n: x.units })} · ${fmt(x.value)}</i></div>`).join('')}</div><p class="empty" style="margin-top:8px">${t('sx.dead.hint')}</p>` : `<p class="empty">${t('sx.nodead')}</p>`}</div>

@@ -11,7 +11,9 @@ const dt = ts => new Date(ts).toLocaleString(LOCALE, { timeZone: 'Asia/Almaty', 
 let token = ST.get('ds_seltoken'), view = 'sorders';
 let sound = ST.get('ds_selsnd') !== 'off', known = null;
 // admin-shop.js ходит через A(): тот же вызов, но с токеном сотрудника
-const A = (url, opt = {}) => fetch(url, { ...opt, headers: { 'Content-Type': 'application/json', 'x-staff-token': token } });
+// код этого устройства для режима «персонал входит только с одобренных устройств» (случайный, хранится в браузере)
+const DEVICE = (() => { try { let d = localStorage.getItem('st_dev'); if (!/^[a-f0-9]{32}$/.test(d || '')) { d = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('st_dev', d); } return d; } catch { return ''; } })();
+const A = (url, opt = {}) => fetch(url, { ...opt, headers: { 'Content-Type': 'application/json', 'x-staff-token': token, 'x-staff-device': DEVICE } });
 
 function logout() {
   if (token) A('/api/staff/logout', { method: 'POST' }).catch(() => {});
@@ -59,9 +61,9 @@ $('#loginForm').onsubmit = async e => {
   e.preventDefault();
   $('#badRole').hidden = true;
   const locs = await fetch('/api/locations').then(r => r.json()).catch(() => []);
-  const r = await fetch('/api/staff/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin: $('#pin').value, locationId: locs[0]?.id || '' }) });
+  const r = await fetch('/api/staff/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-staff-device': DEVICE }, body: JSON.stringify({ pin: $('#pin').value, locationId: locs[0]?.id || '' }) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { $('#loginErr').textContent = r.status === 429 ? tp('ad.toomany') : tp('st.badpin'); $('#pin').value = ''; return; }
+  if (!r.ok) { $('#loginErr').textContent = j.code === 'device' ? tp('dv.blocked', { c: j.device || '—' }) : r.status === 429 ? tp('ad.toomany') : tp('st.badpin'); $('#pin').value = ''; return; }
   token = j.token; ST.set('ds_seltoken', token); start();
 };
 $('#out').onclick = logout;

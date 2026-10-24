@@ -232,7 +232,7 @@ function renderClub() {
     const hist = ME.history.length ? ME.history.map(h => `<div class="row"><span>${t('r.' + h.reason)}<small>${date(h.created_at)}</small></span><b class="${h.delta > 0 ? 'plus' : 'minus'}">${h.delta > 0 ? '+' : ''}${fmtB(h.delta)}</b></div>`).join('') : `<div class="muted">${t('cl.nohistory')}</div>`;
     const ords = ME.orders.length ? ME.orders.map((o, i) => `<div class="row ord"><a class="link" href="/track.html?t=${o.token}"><span>№${o.number} · ${esc(o.location || '')}<small>${date(o.createdAt)} · ${t('s.' + o.status)}</small></span><b>${fmt(o.payable)}</b></a><button class="rep" type="button" data-rep="${i}" title="${esc(tp('rep.btn'))}" aria-label="${esc(tp('rep.btn'))}">${ic('rotate-ccw')}</button></div>`).join('') : `<div class="muted">${t('cl.noorders')}</div>`;
     body.innerHTML = `${ME.card ? cardBlock() : `<div class="bal"><div class="muted">${t('cl.hello', { name: esc(ME.customer.name || t('cl.guestname')) })}</div><div class="bal-num">${fmtB(ME.customer.bonus)} <span>${t('cl.bonuses')}</span></div><div class="muted">${t('cl.rate')} · ${phonePretty(ME.customer.phone)}</div></div>`}
-      <div class="perks"><div>${t('cl.perk1', { p: c.cashbackPercent })}</div>${c.freeSyrup ? `<div>${t('cl.perk2')}</div>` : ''}<div>${t(ME.canSpendOnline === false ? 'cl.perk3card' : 'cl.perk3', { p: c.maxBonusPercent })}</div></div>
+      <div class="perks"><div>${t('cl.perk1', { p: c.cashbackPercent })}</div>${c.freeSyrup ? `<div>${t('cl.perk2')}</div>` : ''}<div>${t(ME.canSpendOnline === false ? 'cl.perk3card' : 'cl.perk3', { p: c.maxBonusPercent })}</div><div>${t('cl.perk4', { p: c.shopCashbackPercent ?? 3 })}</div></div>
       ${pushBlock()}
       <h4>${t('cl.orders')}</h4>${ords}<h4>${t('cl.history')}</h4>${hist}
       <button class="btn out" id="logout">${t('cl.logout')}</button>
@@ -244,7 +244,7 @@ function renderClub() {
     $('#logout').onclick = async () => { if (ME.card && !(await ask(tp('cl.logoutcard'), { ok: tp('cl.logout'), danger: true }))) return; await api('/api/auth/logout', { endpoint: await DS.push.endpoint() }).catch(() => {}); DS.store.set('ds_ctoken', null); ME = null; form.phone = ''; renderClubBtn(); closeAll(); toast(t('cl.loggedout')); };
     return;
   }
-  const perks = `<div class="perks"><div>${t('cl.perk1s', { p: c.cashbackPercent })}</div>${c.freeSyrup ? `<div>${t('cl.perk2s')}</div>` : ''}<div>${t('cl.perk3s', { p: c.maxBonusPercent })}</div></div>`;
+  const perks = `<div class="perks"><div>${t('cl.perk1s', { p: c.cashbackPercent })}</div>${c.freeSyrup ? `<div>${t('cl.perk2s')}</div>` : ''}<div>${t('cl.perk3s', { p: c.maxBonusPercent })}</div><div>${t('cl.perk4s')}</div></div>`;
   if (club.step === 'phone') {
     body.innerHTML = `<p class="muted" style="margin:14px 0">${t('cl.introcard')}</p>${perks}
       <form class="form" id="clubForm" novalidate>
@@ -429,6 +429,7 @@ async function submitOrder(e) {
   const cc = CONFIG.club;
   document.querySelectorAll('[data-cashback]').forEach(el => el.textContent = cc.cashbackPercent);
   document.querySelectorAll('[data-maxbonus]').forEach(el => el.textContent = cc.maxBonusPercent);
+  document.querySelectorAll('[data-shopcb]').forEach(el => el.textContent = cc.shopCashbackPercent ?? 3);
   $('#clubBoxText').textContent = t('menu.clubtext', { p: cc.cashbackPercent });
   const co = CONFIG.company || {};
   const line = [co.name, co.bin && (t('lg.bin') + ' ' + co.bin), co.address, co.phone, co.email].filter(Boolean).join(' · ');

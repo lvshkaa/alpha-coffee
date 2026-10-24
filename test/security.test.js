@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { startServer, adminHeaders, orderBody } = require('./helpers');
 
 let S, A;
-before(async () => { S = await startServer(); A = await adminHeaders(S.call); });
+before(async () => { S = await startServer({ SMS_LOGIN: '1' }); A = await adminHeaders(S.call); });
 after(() => S.stop());
 
 describe('защитные заголовки', () => {
@@ -42,7 +42,7 @@ describe('защита от подбора и подмены адреса', () =
     assert.ok(blocked, 'после серии неверных PIN вход должен блокироваться, даже если менять X-Forwarded-For');
   });
   test('вход владельца: после серии неверных PIN блок, правильный PIN тоже ждёт', async () => {
-    const s2 = await startServer();
+    const s2 = await startServer({ SMS_LOGIN: '1' });
     try {
       let blocked = false;
       for (let i = 0; i < 40; i++) {
@@ -74,7 +74,7 @@ describe('запросы и данные', () => {
     assert.doesNotMatch(csv.text, /(^|;)=HYPERLINK/m, 'ячейка не должна начинаться с "="');
   });
   test('служебные символы из имён и комментариев вычищаются', async () => {
-    const s2 = await startServer(); // отдельный сервер: на основном вход персонала заблокирован тестом выше
+    const s2 = await startServer({ SMS_LOGIN: '1' }); // отдельный сервер: на основном вход персонала заблокирован тестом выше
     try {
       const r = await s2.call('POST', '/api/orders', orderBody({ name: 'Айдар\r\nSet-Cookie: x=1', comment: 'a\u0000b\u0007c' }));
       assert.equal(r.status, 201);
