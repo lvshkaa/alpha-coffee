@@ -194,39 +194,83 @@
   }
 
   // ================= склад =================
-  let onlyLow = false, sq = '';
+  // фильтры запоминаются на время работы с кабинетом; таблица перерисовывается без новой загрузки данных
+  const SF0 = { q: '', cat: '', size: '', color: '', st: 'all', sort: 'name' };
+  let SF = (() => { try { return { ...SF0, ...JSON.parse(sessionStorage.getItem('sh_stock_filt') || '{}') }; } catch { return { ...SF0 }; } })();
+  const saveSF = () => { try { sessionStorage.setItem('sh_stock_filt', JSON.stringify(SF)); } catch { /* приватный режим */ } };
+  const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'ONE SIZE'];
+  const sizeKey = x => { const i = SIZE_ORDER.indexOf(String(x).toUpperCase()); return i >= 0 ? i : 100 + (parseFloat(x) || 0); };
+  let stockMoves = [];
   async function stock() {
     await loadData();
-    const moves = await J('/api/admin/shop/moves?days=30');
+    stockMoves = await J('/api/admin/shop/moves?days=30');
     const el = $('#view-sstock');
-    const rows = DATA.products.flatMap(p => p.variants.map(v => ({ p, v })))
-      .filter(({ p, v }) => (!onlyLow || v.stock <= 1) && (!sq || p.name.toLowerCase().includes(sq.toLowerCase())));
-    const total = DATA.products.reduce((s, p) => s + p.variants.reduce((a, v) => a + v.stock, 0), 0);
-    const value = DATA.products.reduce((s, p) => s + p.variants.reduce((a, v) => a + v.stock * p.price, 0), 0);
-    const low = DATA.products.reduce((s, p) => s + p.variants.filter(v => v.stock <= 1).length, 0);
+    const all = DATA.products.flatMap(p => p.variants.map(v => ({ p, v })));
+    const total = all.reduce((s, r) => s + r.v.stock, 0), value = all.reduce((s, r) => s + r.v.stock * r.p.price, 0);
+    const low = all.filter(r => r.v.stock <= 1).length;
+    const sizes = [...new Set(all.map(r => r.v.size).filter(Boolean))].sort((x, y) => sizeKey(x) - sizeKey(y));
+    const colors = [...new Set(all.map(r => r.v.color).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'ru'));
+    const cats = DATA.categories.filter(c => DATA.products.some(p => p.category === c.id));
     el.innerHTML = `<div class="kpis" style="margin-bottom:16px">
         <div class="kpi"><span>${t('sa.s.units')}</span><b>${num(total)}</b><small>${t('sa.s.units.s')}</small></div>
         <div class="kpi"><span>${t('sa.s.value')}</span><b>${fmt(value)}</b><small>${t('sa.s.value.s')}</small></div>
-        <div class="kpi"><span>${t('sa.s.low')}</span><b>${low}</b><small>${t('sa.s.low.s')}</small></div></div>
-      <div class="card"><div class="bar"><h2>${t('sa.s.title')}</h2><input type="search" id="sq" placeholder="${esc(tp('sa.search'))}" value="${esc(sq)}">
-        <label class="btn sec sm"><input type="checkbox" id="onlyLow" ${onlyLow ? 'checked' : ''}> ${t('sa.s.onlyLow')}</label></div>
-        <div class="tw"><table class="t"><thead><tr><th>${t('sa.p.name')}</th><th>${t('sa.s.var')}</th><th>${t('sa.s.left')}</th><th>${t('sa.s.sold30')}</th><th>${t('sa.s.op')}</th></tr></thead><tbody>
-        ${rows.map(({ p, v }) => `<tr class="stockrow ${v.stock <= 1 ? 'low' : ''}"><td>${esc(p.name)}</td><td>${esc(vname(v))}</td><td class="st"><b>${v.stock}</b></td><td>${v.sold30}</td>
-          <td><form class="op" data-vid="${v.id}"><select name="reason">${['receive', 'writeoff', 'return', 'count'].map(r => `<option value="${r}">${REASON(r)}</option>`).join('')}</select><input class="q" name="qty" type="number" min="0" inputmode="numeric" placeholder="${esc(tp('sa.s.qty'))}" required><input class="n" name="note" maxlength="120" placeholder="${esc(tp('sa.s.note'))}"><button class="btn sm">${t('sa.s.apply')}</button></form></td></tr>`).join('') || `<tr><td colspan="5" class="empty">${t('sa.s.none')}</td></tr>`}
-        </tbody></table></div>
+        <button type="button" class="kpi kpibtn" id="kpiLow"><span>${t('sa.s.low')}</span><b>${low}</b><small>${t('sa.s.low.s')} · ${t('skf.show')}</small></button></div>
+      <div class="card"><div class="bar"><h2>${t('sa.s.title')}</h2><input type="search" id="sq" placeholder="${esc(tp('skf.q'))}" value="${esc(SF.q)}" autocomplete="off"></div>
+        <div class="sfilters">
+          <label>${t('skf.cat')}<select id="sfCat"><option value="">${t('skf.allcats')}</option>${cats.map(c => `<option value="${esc(c.id)}" ${SF.cat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+          <label>${t('skf.color')}<select id="sfColor"><option value="">${t('skf.allcolors')}</option>${colors.map(c => `<option ${SF.color === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+          <label>${t('skf.sort')}<select id="sfSort">${['name', 'left', 'sold', 'price'].map(k => `<option value="${k}" ${SF.sort === k ? 'selected' : ''}>${t('skf.sort.' + k)}</option>`).join('')}</select></label>
+        </div>
+        <div class="sfrow"><span class="sflbl">${t('skf.size')}</span><div class="chips" id="sfSizes"><button type="button" data-size="" class="${!SF.size ? 'on' : ''}">${t('skf.all')}</button>${sizes.map(z => `<button type="button" data-size="${esc(z)}" class="${SF.size === z ? 'on' : ''}">${esc(z)}</button>`).join('')}</div></div>
+        <div class="sfrow"><span class="sflbl">${t('skf.st')}</span><div class="chips" id="sfSt">${['all', 'low', 'out', 'stale'].map(k => `<button type="button" data-st="${k}" class="${SF.st === k ? 'on' : ''}">${t('skf.st.' + k)}</button>`).join('')}</div></div>
+        <div class="sfsum" id="sfSum"></div>
+        <div class="tw"><table class="t"><thead><tr><th>${t('sa.p.name')}</th><th>${t('sa.s.var')}</th><th>${t('sa.s.left')}</th><th>${t('sa.s.sold30')}</th><th>${t('sa.s.op')}</th></tr></thead><tbody id="stockBody"></tbody></table></div>
         <p class="empty" style="margin-top:8px">${t('sa.s.hint')}</p></div>
       <div class="card" style="margin-top:16px"><h2>${t('sa.s.moves')}</h2><div class="tw"><table class="t"><thead><tr><th>${t('sa.o.when')}</th><th>${t('sa.p.name')}</th><th>${t('sa.s.var')}</th><th>${t('sa.s.op')}</th><th>±</th><th>${t('sa.s.note')}</th></tr></thead><tbody>
-        ${moves.map(m => `<tr><td>${dt(m.at)}</td><td>${esc(m.name)}</td><td>${esc(vname(m))}</td><td>${REASON(m.reason)}</td><td class="r-${m.reason}">${m.delta > 0 ? '+' : ''}${m.delta}</td><td>${esc(m.note || m.actor)}</td></tr>`).join('') || `<tr><td colspan="6" class="empty">${t('sa.s.nomoves')}</td></tr>`}
+        ${stockMoves.map(m => `<tr><td>${dt(m.at)}</td><td>${esc(m.name)}</td><td>${esc(vname(m))}</td><td>${REASON(m.reason)}</td><td class="r-${m.reason}">${m.delta > 0 ? '+' : ''}${m.delta}</td><td>${esc(m.note || m.actor)}</td></tr>`).join('') || `<tr><td colspan="6" class="empty">${t('sa.s.nomoves')}</td></tr>`}
         </tbody></table></div></div>`;
-    $('#sq').oninput = e => { sq = e.target.value; clearTimeout(stock.t); stock.t = setTimeout(() => stock().then(() => { const i = $('#sq'); i.focus(); i.setSelectionRange(sq.length, sq.length); }), 250); };
-    $('#onlyLow').onchange = e => { onlyLow = e.target.checked; stock(); };
+    const set = patch => { Object.assign(SF, patch); saveSF(); stock.render(); };
+    $('#sq').oninput = e => { SF.q = e.target.value; saveSF(); clearTimeout(stock.t); stock.t = setTimeout(stock.render, 150); };
+    $('#sfCat').onchange = e => set({ cat: e.target.value });
+    $('#sfColor').onchange = e => set({ color: e.target.value });
+    $('#sfSort').onchange = e => set({ sort: e.target.value });
+    $('#sfSizes').onclick = e => { const b = e.target.closest('[data-size]'); if (b) set({ size: SF.size === b.dataset.size ? '' : b.dataset.size }); };
+    $('#sfSt').onclick = e => { const b = e.target.closest('[data-st]'); if (b) set({ st: b.dataset.st }); };
+    $('#kpiLow').onclick = () => set({ st: 'low' });
+    el.onclick = e => { if (e.target.closest('#sfReset')) { SF = { ...SF0 }; saveSF(); stock(); } };
     el.onsubmit = async e => {
       e.preventDefault();
-      const f = e.target.closest('[data-vid]'); if (!f) return;
-      try { await post('/api/admin/shop/stock', { variantId: +f.dataset.vid, reason: f.reason.value, qty: +f.qty.value, note: f.note.value }); stock(); }
+      const fm = e.target.closest('[data-vid]'); if (!fm) return;
+      try { await post('/api/admin/shop/stock', { variantId: +fm.dataset.vid, reason: fm.reason.value, qty: +fm.qty.value, note: fm.note.value }); stock(); }
       catch (ex) { say(ex.message); }
     };
+    stock.render();
   }
+  // таблица по текущим фильтрам; поиск понимает название, цвет и размер («бежевый M», «платье 42»)
+  stock.render = () => {
+    const words = SF.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const all = DATA.products.flatMap(p => p.variants.map(v => ({ p, v })));
+    const rows = all.filter(({ p, v }) => {
+      const text = [p.name, v.color, v.size].join(' ').toLowerCase();
+      if (words.some(w => !text.includes(w))) return false;
+      if (SF.cat && p.category !== SF.cat) return false;
+      if (SF.size && v.size !== SF.size) return false;
+      if (SF.color && v.color !== SF.color) return false;
+      if (SF.st === 'low' && v.stock > 1) return false;
+      if (SF.st === 'out' && v.stock !== 0) return false;
+      if (SF.st === 'stale' && !(v.stock > 0 && v.sold30 === 0)) return false;
+      return true;
+    });
+    const by = { name: (x, y) => x.p.name.localeCompare(y.p.name, 'ru') || sizeKey(x.v.size) - sizeKey(y.v.size), left: (x, y) => x.v.stock - y.v.stock, sold: (x, y) => y.v.sold30 - x.v.sold30, price: (x, y) => y.p.price - x.p.price };
+    rows.sort(by[SF.sort] || by.name);
+    const active = JSON.stringify(SF) !== JSON.stringify(SF0);
+    const sum = $('#sfSum'), body = $('#stockBody');
+    if (!sum || !body) return;
+    sum.innerHTML = `<span>${t('skf.found', { n: rows.length, m: all.length, u: rows.reduce((a, r) => a + r.v.stock, 0) })}</span>${active ? `<button type="button" class="btn sec sm" id="sfReset">${t('skf.reset')}</button>` : ''}`;
+    body.innerHTML = rows.map(({ p, v }) => `<tr class="stockrow ${v.stock <= 1 ? 'low' : ''}"><td>${esc(p.name)}<small class="cat">${esc(catName(p.category))}</small></td><td>${esc(vname(v))}</td><td class="st"><b>${v.stock}</b></td><td>${v.sold30}</td>
+      <td><form class="op" data-vid="${v.id}"><select name="reason">${['receive', 'writeoff', 'return', 'count'].map(r => `<option value="${r}">${REASON(r)}</option>`).join('')}</select><input class="q" name="qty" type="number" min="0" inputmode="numeric" placeholder="${esc(tp('sa.s.qty'))}" required><input class="n" name="note" maxlength="120" placeholder="${esc(tp('sa.s.note'))}"><button class="btn sm">${t('sa.s.apply')}</button></form></td></tr>`).join('')
+      || `<tr><td colspan="5" class="empty">${t(active ? 'skf.nothing' : 'sa.s.none')}</td></tr>`;
+  };
 
   // ================= продажа в зале =================
   let cart = [], pay = 'card', saleQ = '', lastSale = null, saleName = '', salePhone = '';
