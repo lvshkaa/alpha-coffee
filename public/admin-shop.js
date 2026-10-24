@@ -201,6 +201,13 @@
   const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'ONE SIZE'];
   const sizeKey = x => { const i = SIZE_ORDER.indexOf(String(x).toUpperCase()); return i >= 0 ? i : 100 + (parseFloat(x) || 0); };
   let stockMoves = [];
+  // цвета вещей раздела (или всего магазина), включая закончившиеся: на них тоже оформляют приход
+  function colorsIn(cat) {
+    const m = new Map();
+    for (const p of DATA.products) if (!cat || p.category === cat) for (const v of p.variants) if (v.color) m.set(v.color, (m.get(v.color) || 0) + v.stock);
+    return [...m].map(([color, units]) => ({ color, units })).sort((x, y) => x.color.localeCompare(y.color, 'ru'));
+  }
+  const colorOptions = () => `<option value="">${t('skf.allcolors')}</option>` + colorsIn(SF.cat).map(c => `<option value="${esc(c.color)}" ${SF.color === c.color ? 'selected' : ''}>${esc(c.color)} (${c.units})</option>`).join('');
   async function stock() {
     await loadData();
     stockMoves = await J('/api/admin/shop/moves?days=30');
@@ -209,7 +216,6 @@
     const total = all.reduce((s, r) => s + r.v.stock, 0), value = all.reduce((s, r) => s + r.v.stock * r.p.price, 0);
     const low = all.filter(r => r.v.stock <= 1).length;
     const sizes = [...new Set(all.map(r => r.v.size).filter(Boolean))].sort((x, y) => sizeKey(x) - sizeKey(y));
-    const colors = [...new Set(all.map(r => r.v.color).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'ru'));
     const cats = DATA.categories.filter(c => DATA.products.some(p => p.category === c.id));
     el.innerHTML = `<div class="kpis" style="margin-bottom:16px">
         <div class="kpi"><span>${t('sa.s.units')}</span><b>${num(total)}</b><small>${t('sa.s.units.s')}</small></div>
@@ -218,7 +224,7 @@
       <div class="card"><div class="bar"><h2>${t('sa.s.title')}</h2><input type="search" id="sq" placeholder="${esc(tp('skf.q'))}" value="${esc(SF.q)}" autocomplete="off"></div>
         <div class="sfilters">
           <label>${t('skf.cat')}<select id="sfCat"><option value="">${t('skf.allcats')}</option>${cats.map(c => `<option value="${esc(c.id)}" ${SF.cat === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-          <label>${t('skf.color')}<select id="sfColor"><option value="">${t('skf.allcolors')}</option>${colors.map(c => `<option ${SF.color === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+          <label>${t('skf.color')}<select id="sfColor">${colorOptions()}</select></label>
           <label>${t('skf.sort')}<select id="sfSort">${['name', 'left', 'sold', 'price'].map(k => `<option value="${k}" ${SF.sort === k ? 'selected' : ''}>${t('skf.sort.' + k)}</option>`).join('')}</select></label>
         </div>
         <div class="sfrow"><span class="sflbl">${t('skf.size')}</span><div class="chips" id="sfSizes"><button type="button" data-size="" class="${!SF.size ? 'on' : ''}">${t('skf.all')}</button>${sizes.map(z => `<button type="button" data-size="${esc(z)}" class="${SF.size === z ? 'on' : ''}">${esc(z)}</button>`).join('')}</div></div>
@@ -231,7 +237,8 @@
         </tbody></table></div></div>`;
     const set = patch => { Object.assign(SF, patch); saveSF(); stock.render(); };
     $('#sq').oninput = e => { SF.q = e.target.value; saveSF(); clearTimeout(stock.t); stock.t = setTimeout(stock.render, 150); };
-    $('#sfCat').onchange = e => set({ cat: e.target.value });
+    // смена раздела: список цветов пересобирается; если выбранного цвета в разделе нет, фильтр по цвету снимается
+    $('#sfCat').onchange = e => { SF.cat = e.target.value; if (SF.color && !colorsIn(SF.cat).some(c => c.color === SF.color)) SF.color = ''; $('#sfColor').innerHTML = colorOptions(); set({}); };
     $('#sfColor').onchange = e => set({ color: e.target.value });
     $('#sfSort').onchange = e => set({ sort: e.target.value });
     $('#sfSizes').onclick = e => { const b = e.target.closest('[data-size]'); if (b) set({ size: SF.size === b.dataset.size ? '' : b.dataset.size }); };
