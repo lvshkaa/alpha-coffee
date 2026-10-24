@@ -1224,7 +1224,10 @@ async function api(req, res, url) {
       if (req.method === 'GET') return send(200, { allowed: ALLOW_DEMO, ...demo.status() });
       if (req.method === 'POST') {
         const b = await readBody(req);
-        if (b.action === 'clear') { demo.clear(); audit('admin', 'demo.clear', '', req); return send(200, { ...demo.status(), allowed: ALLOW_DEMO }); }
+        if (b.action === 'clear') {
+          if (!demo.clear()) return send(409, { error: 'Демо-данных нет: удалять нечего' });
+          audit('admin', 'demo.clear', '', req); return send(200, { ...demo.status(), allowed: ALLOW_DEMO });
+        }
         if (b.action === 'seed') {
           if (!ALLOW_DEMO) return send(403, { error: 'Демо-данные доступны только в демо-режиме (ALLOW_DEMO=1)' });
           const counts = demo.seed(); audit('admin', 'demo.seed', JSON.stringify(counts), req);

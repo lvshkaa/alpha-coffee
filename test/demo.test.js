@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { startServer, adminHeaders } = require('./helpers');
 
 describe('демо-данные и экран «Сегодня»', () => {
-  let S, A, stockBefore;
+  let S, A, stockBefore, realSale;
   const stockSum = async () => (await S.call('GET', '/api/admin/shop/products', undefined, A)).json.products.reduce((s, p) => s + p.variants.reduce((a, v) => a + v.stock, 0), 0);
   before(async () => { S = await startServer({ ALLOW_DEMO: '1' }); A = await adminHeaders(S.call); stockBefore = await stockSum(); });
   after(() => S.stop());
@@ -46,27 +46,43 @@ describe('демо-данные и экран «Сегодня»', () => {
   test('участники клуба на кассе: находятся по номеру, баланс не отрицательный', async () => {
     const B = { 'x-staff-token': (await S.call('POST', '/api/staff/login', { pin: '1234', locationId: 'all' })).json.token };
     for (let i = 1; i <= 12; i++) {
-      const r = await S.call('POST', '/api/staff/club/lookup', { code: '7700555' + String(i).padStart(4, '0') }, B);
+      const r = await S.call('POST', '/api/staff/club/lookup', { code: '7000000' + String(i).padStart(4, '0') }, B);
       assert.equal(r.status, 200); assert.ok(r.json.bonus >= 0);
       const sum = r.json.history.reduce((a, h) => a + h.delta, 0); void sum; // последние 5 записей: сумма полной истории проверена ниже
     }
+  });
+  test('настоящие гостья и продажа, сделанные при демо, переживают очистку', async () => {
+    // номер из настоящего диапазона, похожий на старый шаблон демо: не должен удалиться
+    const real = await S.call('POST', '/api/club/join', { phone: '+77005550001', name: 'Настоящая гостья', consent: true });
+    assert.equal(real.status, 200);
+    const d = (await S.call('GET', '/api/admin/shop/products', undefined, A)).json;
+    const v = d.products.flatMap(p => p.variants).find(x => x.stock > 1);
+    const sale = await S.call('POST', '/api/admin/shop/sale', { payment: 'card', items: [{ variantId: v.id, qty: 1 }] }, A);
+    assert.equal(sale.status, 201);
+    stockBefore -= 1; // настоящая продажа уменьшила склад, и очистка демо не должна это затереть
+    realSale = sale.json.total;
   });
   test('убрать демо-данные: ничего не остаётся, остатки шоурума возвращаются', async () => {
     const r = await S.call('POST', '/api/admin/demo', { action: 'clear' }, A);
     assert.equal(r.status, 200); assert.equal(r.json.present, false); assert.equal(r.json.orders, 0); assert.equal(r.json.shopOrders, 0);
     assert.equal(await stockSum(), stockBefore);
+    const B = { 'x-staff-token': (await S.call('POST', '/api/staff/login', { pin: '1234', locationId: 'all' })).json.token };
+    assert.equal((await S.call('POST', '/api/staff/club/lookup', { code: '77005550001' }, B)).status, 200, 'настоящая гостья на месте');
+    const sales = (await S.call('GET', '/api/admin/shop/sales.csv?days=1', undefined, A)).text;
+    assert.ok(sales.includes(';' + realSale + ';'), 'настоящая продажа осталась в выгрузке');
+    assert.equal((await S.call('POST', '/api/admin/demo', { action: 'clear' }, A)).status, 409, 'второй раз удалять нечего');
     const t = (await S.call('GET', '/api/admin/today', undefined, A)).json;
-    assert.equal(t.total.today, 0); assert.equal(t.attention.filter(a => ['late', 'supply_out', 'review_bad'].includes(a.k)).length, 0);
+    assert.equal(t.total.today, realSale, 'в «Сегодня» осталась только настоящая продажа'); assert.equal(t.attention.filter(a => ['late', 'supply_out', 'review_bad'].includes(a.k)).length, 0);
   });
 });
 
-test('без ALLOW_DEMO заполнить демо-данными нельзя, а убрать можно', async () => {
+test('без ALLOW_DEMO заполнить демо-данными нельзя', async () => {
   const S = await startServer();
   try {
     const A = await adminHeaders(S.call);
     assert.equal((await S.call('GET', '/api/admin/demo', undefined, A)).json.allowed, false);
     assert.equal((await S.call('POST', '/api/admin/demo', { action: 'seed' }, A)).status, 403);
-    assert.equal((await S.call('POST', '/api/admin/demo', { action: 'clear' }, A)).status, 200);
+    assert.equal((await S.call('POST', '/api/admin/demo', { action: 'clear' }, A)).status, 409, 'демо нет: удалять нечего');
   } finally { S.stop(); }
 });
 
