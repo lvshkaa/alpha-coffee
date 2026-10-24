@@ -481,6 +481,12 @@ const clubcard = require('./lib/clubcard').createClubCard({ db, tx, P, clean, no
 const SMS_LOGIN = process.env.SMS_LOGIN === '1';
 if (!SMS_LOGIN) P("DELETE FROM sessions WHERE kind != 'card'").run();
 const devices = require('./lib/devices').createDevices({ db, P, sha, metaGet, metaSet, clientIp, limits, audit });
+// экран «Сегодня» и демо-данные для показа клиенту (демо только при ALLOW_DEMO=1)
+const todayCalc = require('./lib/today').createToday({ db, tzH: TZ_OFFSET_H, sla: PREP_SLA_MIN });
+const demo = require('./lib/demo').createDemo({ db, tx, tzH: TZ_OFFSET_H, locations, menuItems: () => [...MENU.items.values()], club, legalVersion: company.legalVersion });
+if (ALLOW_DEMO && process.env.DEMO_AUTOSEED === '1' && !demo.present() && P('SELECT COUNT(*) n FROM orders').get().n === 0 && P('SELECT COUNT(*) n FROM shop_orders').get().n === 0) {
+  try { const c = demo.seed(); console.log('Демо-данные заполнены:', JSON.stringify(c)); } catch (e) { console.error('Демо-данные не созданы:', e.message); }
+}
 // общий клуб: бонусы за одежду и списание в шоуруме (проценты для одежды свои, см. data/club.json)
 shop.setClub({ lookup: clubcard.lookup, byPhone: clubcard.byPhone, view: clubcard.view, spendCheck: clubcard.spendCheck, adjustBonus,
   cashbackPercent: club.shopCashbackPercent ?? club.cashbackPercent, maxBonusPercent: club.shopMaxBonusPercent ?? club.maxBonusPercent });
@@ -1212,6 +1218,21 @@ async function api(req, res, url) {
     }
 
     // журнал, состояние системы, резервная копия
+    if (req.method === 'GET' && p === '/api/admin/today') return send(200, todayCalc.build({ totp: totpOn() }));
+    // демо-данные: заполнить и убрать. Заполнять можно только в демо-режиме, убирать всегда
+    if (p === '/api/admin/demo') {
+      if (req.method === 'GET') return send(200, { allowed: ALLOW_DEMO, ...demo.status() });
+      if (req.method === 'POST') {
+        const b = await readBody(req);
+        if (b.action === 'clear') { demo.clear(); audit('admin', 'demo.clear', '', req); return send(200, { ...demo.status(), allowed: ALLOW_DEMO }); }
+        if (b.action === 'seed') {
+          if (!ALLOW_DEMO) return send(403, { error: 'Демо-данные доступны только в демо-режиме (ALLOW_DEMO=1)' });
+          const counts = demo.seed(); audit('admin', 'demo.seed', JSON.stringify(counts), req);
+          return send(200, { ...counts, ...demo.status(), allowed: true });
+        }
+      }
+      return send(400, { error: 'Неизвестное действие' });
+    }
     if (await devices.admin(req, p, send, readBody)) return;
     // второй шаг входа: подключение телефона (ключ ждёт подтверждения кодом), отключение только с кодом
     if (p.startsWith('/api/admin/2fa')) {

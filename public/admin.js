@@ -7,7 +7,7 @@ const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/ /g, ' ') + ' �
 const num = n => n.toLocaleString('ru-RU').replace(/ /g, ' ');
 const dt = ts => new Date(ts).toLocaleString(LOCALE, { timeZone: 'Asia/Almaty', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 let token = ST.getItem('ds_atoken') || '';
-let LOCS = {}, ITEMS = {}, view = 'stats';
+let LOCS = {}, ITEMS = {}, view = 'today';
 const H = () => ({ 'Content-Type': 'application/json', 'x-admin-token': token });
 const A = (url, opt = {}) => fetch(url, { ...opt, headers: H() });
 const locName = id => id === 'all' ? t('sf.allloc') : (LOCS[id] ? tr(LOCS[id], 'address') : id);
@@ -18,31 +18,79 @@ const stars = n => Array.from({ length: 5 }, (_, i) => ic('star', i < n ? '' : '
 // два раздела: кофейня (аналитика, сотрудники…) и шоурум (заказы, товары, склад…; admin-shop.js)
 const COFFEE_VIEWS = ['stats', 'staff', 'reviews', 'menu', 'news', 'sys'];
 const SHOP_VIEWS = ['sstats', 'sorders', 'sprod', 'sstock', 'ssale', 'simport'];
-const lastView = { coffee: 'stats', shop: 'sstats' };
+const lastView = { today: 'today', coffee: 'stats', shop: 'sstats' };
+const ALL_VIEWS = ['today', ...COFFEE_VIEWS, ...SHOP_VIEWS];
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.view));
 $('#sect').onclick = e => { const b = e.target.closest('[data-sect]'); if (b) show(lastView[b.dataset.sect]); };
 function show(v) {
   view = v;
-  const shop = SHOP_VIEWS.includes(v);
-  lastView[shop ? 'shop' : 'coffee'] = v;
+  const shop = SHOP_VIEWS.includes(v), today = v === 'today';
+  lastView[today ? 'today' : shop ? 'shop' : 'coffee'] = v;
+  clearInterval(todayTimer);
   try { sessionStorage.setItem('ad_view', v); } catch { /* ignore */ }
-  document.querySelectorAll('#sect [data-sect]').forEach(b => b.classList.toggle('on', b.dataset.sect === (shop ? 'shop' : 'coffee')));
-  $('#coffeeTabs').hidden = shop; $('#shopTabs').hidden = !shop;
+  document.querySelectorAll('#sect [data-sect]').forEach(b => b.classList.toggle('on', b.dataset.sect === (today ? 'today' : shop ? 'shop' : 'coffee')));
+  $('#coffeeTabs').hidden = today || shop; $('#shopTabs').hidden = today || !shop;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
-  [...COFFEE_VIEWS, ...SHOP_VIEWS].forEach(x => $('#view-' + x).hidden = x !== v);
+  ALL_VIEWS.forEach(x => $('#view-' + x).hidden = x !== v);
   $('#statsCtl').style.display = v === 'stats' ? 'contents' : 'none';
   load();
 }
 async function load() {
   if (SHOP_VIEWS.includes(view)) return window.SHOP && SHOP.load(view);
   try {
-    if (view === 'stats') await loadStats();
+    if (view === 'today') await loadToday();
+    else if (view === 'stats') await loadStats();
     else if (view === 'staff') await loadStaff();
     else if (view === 'reviews') await loadReviews();
     else if (view === 'menu') await loadMenu();
     else if (view === 'news') await loadNews();
     else await loadSys();
   } catch (e) { /* нет связи */ }
+}
+
+// ---------- «Сегодня»: что происходит прямо сейчас ----------
+let todayTimer = null;
+const chip = d => d === null || d === undefined ? '' : `<span class="tdchip ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '▲ +' : d < 0 ? '▼ −' : '= '}${Math.abs(d)}%</span>`;
+function spark(week) {
+  const max = Math.max(1, ...week), w = 150, h = 56, bw = 16, gap = (w - bw * 7) / 6;
+  return `<svg class="tdspark" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(tp('td.week'))}">${week.map((v, i) => { const bh = Math.max(3, Math.round(v / max * (h - 4))); return `<rect class="${i === 6 ? 'now' : ''}" x="${Math.round(i * (bw + gap))}" y="${h - bh}" width="${bw}" height="${bh}" rx="3"/>`; }).join('')}</svg>`;
+}
+function todayHtml(d) {
+  const c = d.coffee, s = d.shop, hm = new Date(d.now).toLocaleTimeString(LOCALE, { timeZone: 'Asia/Almaty', hour: '2-digit', minute: '2-digit' });
+  const date0 = new Date(d.now).toLocaleDateString(LOCALE, { timeZone: 'Asia/Almaty', weekday: 'long', day: 'numeric', month: 'long' }), date = date0.charAt(0).toUpperCase() + date0.slice(1);
+  const pills = (arr) => `<span class="tdpills">${arr.filter(x => x[1] > 0).map(([k, n, hot]) => `<span class="tdpill ${hot ? 'hot' : ''}">${esc(tp(k))}: ${n}</span>`).join('') || `<span class="tdpill">${esc(tp('td.none'))}</span>`}</span>`;
+  const att = d.attention.map(a => `<div class="tdit ${a.level}"><div>${t('td.a.' + a.k, { n: a.n, names: esc(a.names.join(', ')), sla: d.sla })}${a.names.length && !/\{names\}/.test(tp('td.a.' + a.k)) ? `<small>${esc(a.names.join(', '))}${a.n > a.names.length ? '…' : ''}</small>` : ''}</div><button type="button" class="btn sec" data-go="${a.go}">${t('td.open')}</button></div>`).join('');
+  return `<div class="tdhead"><div><h2>${esc(date)}</h2><small>${t('td.updated', { t: hm })}</small></div><button class="btn sec" type="button" id="tdRefresh">${t('td.refresh')}</button></div>
+    <div class="card tdhero"><div><span class="tdlbl">${t('td.total')}</span><span class="tdbig">${fmt(d.total.today)}</span>
+      ${chip(d.total.delta)}<span class="tdsub">${t('td.vsyest', { y: fmt(d.total.yesterdaySoFar) })} · ${t('td.yestfull', { y: fmt(d.total.yesterday) })}</span></div>${spark(d.total.week)}</div>
+    <div class="grid" style="margin-top:14px">
+      <div class="card"><span class="tdlbl">${t('sa.coffee')}</span><span class="tdmid">${fmt(c.today.revenue)}</span>${chip(c.delta.revenue)}
+        <div style="margin-top:10px">
+          <div class="tdrow"><span>${t('td.orders')}</span><i>${c.today.orders} <small style="color:var(--muted);font-weight:600">${t('td.yestn', { n: c.yesterdaySoFar.orders })}</small></i></div>
+          <div class="tdrow"><span>${t('td.avg')}</span><i>${fmt(c.today.avgCheck)}</i></div>
+          <div class="tdrow"><span>${t('td.inwork')}</span>${pills([['td.st.new', c.active.new], ['td.st.preparing', c.active.preparing], ['td.st.ready', c.active.ready]])}</div>
+          ${c.late ? `<div class="tdrow"><span>${t('td.late', { sla: d.sla })}</span>${pills([['td.orders', c.late, true]])}</div>` : ''}
+        </div></div>
+      <div class="card"><span class="tdlbl">${t('sa.shop')}</span><span class="tdmid">${fmt(s.today.revenue)}</span>${chip(s.delta.revenue)}
+        <div style="margin-top:10px">
+          <div class="tdrow"><span>${t('td.orders')}</span><i>${s.today.orders} <small style="color:var(--muted);font-weight:600">${t('td.yestn', { n: s.yesterdaySoFar.orders })}</small></i></div>
+          <div class="tdrow"><span>${t('td.channels')}</span><i>${t('td.store', { n: s.store })} · ${t('td.site', { n: s.onlineToday })}</i></div>
+          <div class="tdrow"><span>${t('td.avg')}</span><i>${fmt(s.today.avgCheck)}</i></div>
+          <div class="tdrow"><span>${t('td.siteorders')}</span>${pills([['td.st.new', s.active.new, s.active.new > 0], ['td.st.packing', s.active.packing], ['td.st.ready', s.active.ready], ['td.st.awaiting', s.active.awaiting]])}</div>
+        </div></div></div>
+    <div class="card" style="margin-top:14px"><h2>${t('td.att')}</h2>${att ? `<div class="tdatt">${att}</div>` : `<div class="tdok">${t('td.calm')}</div>`}</div>`;
+}
+async function loadToday() {
+  const box = $('#view-today');
+  const r = await A('/api/admin/today');
+  if (r.status === 401 || r.status === 429) return logout();
+  if (!r.ok) { box.innerHTML = `<div class="card"><p class="empty">${t('td.err')}</p></div>`; return; }
+  box.innerHTML = todayHtml(await r.json());
+  $('#tdRefresh').onclick = () => loadToday();
+  box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => show(b.dataset.go));
+  // экран остаётся живым: цифры обновляются раз в минуту, пока он открыт и вкладка видна
+  clearInterval(todayTimer);
+  todayTimer = setInterval(() => { if (view === 'today' && !document.hidden) loadToday(); }, 60000);
 }
 
 // ---------- аналитика ----------
@@ -313,14 +361,39 @@ async function loadSys() {
       </div>
       <p style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="bk">${t('sy.download')}</button>${h.offsite.enabled ? `<button class="btn sec" id="offnow">${t('sy.off.now')}</button>` : ''}</p></div>
     <div class="card wide"><h2>${t('sy.audit')}</h2>${log.length ? log.map(l => `<div class="logrow"><b>${dt(l.at)}</b><span>${esc(l.actor)}</span>${esc(l.action)} ${esc(l.detail)}</div>`).join('') : `<p class="empty">${t('sy.audit.none')}</p>`}</div></div>`;
-  $('#view-sys .grid').insertAdjacentHTML('afterbegin', appCard() + `<div class="card wide" id="secCard"><h2>${t('sec.title')}</h2><p class="empty">…</p></div>`);
+  const dm = await A('/api/admin/demo').then(r => r.ok ? r.json() : null).catch(() => null);
+  $('#view-sys .grid').insertAdjacentHTML('afterbegin', demoCard(dm) + appCard() + `<div class="card wide" id="secCard"><h2>${t('sec.title')}</h2><p class="empty">…</p></div>`);
   loadSecurity();
   bindAppInstall();
+  bindDemo();
   if ($('#offnow')) $('#offnow').onclick = async () => { $('#offnow').disabled = true; await A('/api/admin/offsite', { method: 'POST' }); loadSys(); };
   $('#bk').onclick = async () => {
     const r = await A('/api/admin/backup');
     const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'alpha-backup.db'; document.body.appendChild(a); a.click(); a.remove();
   };
+}
+
+// ---------- демо-данные для показа клиенту ----------
+function demoCard(dm) {
+  if (!dm || (!dm.allowed && !dm.present)) return '';
+  return `<div class="card wide" id="demoCard"><h2>${t('dm.title')}</h2><div class="instsd">
+    <p class="empty">${t('dm.why')}</p>
+    <p><b>${dm.present ? t('dm.now', { a: dm.orders, b: dm.shopOrders }) : t('dm.empty')}</b></p>
+    ${dm.real ? `<div class="warnbox">${t('dm.real', { n: dm.real })}</div>` : ''}
+    <p style="display:flex;gap:10px;flex-wrap:wrap">${dm.allowed ? `<button class="btn" id="dmSeed" type="button">${t(dm.present ? 'dm.refill' : 'dm.fill')}</button>` : ''}${dm.present ? `<button class="btn sec" id="dmClear" type="button">${t('dm.clear')}</button>` : ''}</p>
+    <p class="err" id="dmErr"></p></div></div>`;
+}
+function bindDemo() {
+  const act = async (action, q) => {
+    if (q && !(await ask(tp(q), { ok: tp(action === 'clear' ? 'dm.clear' : 'dm.fill'), danger: action === 'clear' }))) return;
+    try {
+      const r = await A('/api/admin/demo', { method: 'POST', body: JSON.stringify({ action }) }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'Error');
+      await say(tp(action === 'clear' ? 'dm.cleared' : 'dm.filled')); loadSys();
+    } catch (ex) { const e = $('#dmErr'); if (e) e.textContent = ex.message; }
+  };
+  if ($('#dmSeed')) $('#dmSeed').onclick = () => act('seed', 'dm.seedq');
+  if ($('#dmClear')) $('#dmClear').onclick = () => act('clear', 'dm.clearq');
 }
 
 // ---------- кабинет на главном экране телефона ----------
@@ -410,7 +483,7 @@ async function start() {
   menu.categories.forEach(c => c.items.forEach(i => ITEMS[i.id] = i));
   $('#loc').innerHTML = `<option value="">${tp('ad.allloc')}</option>` + locs.map(l => `<option value="${l.id}">${esc(tr(l, 'address'))}</option>`).join('');
   $('#login').hidden = true; $('#app').hidden = false;
-  try { const v = sessionStorage.getItem('ad_view'); if ([...COFFEE_VIEWS, ...SHOP_VIEWS].includes(v)) view = v; } catch { /* ignore */ }
+  try { const v = sessionStorage.getItem('ad_view'); if (ALL_VIEWS.includes(v)) view = v; } catch { /* ignore */ }
   show(view);
   showInstallBar();
 }
