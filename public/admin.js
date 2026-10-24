@@ -313,14 +313,43 @@ async function loadSys() {
       </div>
       <p style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="bk">${t('sy.download')}</button>${h.offsite.enabled ? `<button class="btn sec" id="offnow">${t('sy.off.now')}</button>` : ''}</p></div>
     <div class="card wide"><h2>${t('sy.audit')}</h2>${log.length ? log.map(l => `<div class="logrow"><b>${dt(l.at)}</b><span>${esc(l.actor)}</span>${esc(l.action)} ${esc(l.detail)}</div>`).join('') : `<p class="empty">${t('sy.audit.none')}</p>`}</div></div>`;
-  $('#view-sys .grid').insertAdjacentHTML('afterbegin', `<div class="card wide" id="secCard"><h2>${t('sec.title')}</h2><p class="empty">…</p></div>`);
+  $('#view-sys .grid').insertAdjacentHTML('afterbegin', appCard() + `<div class="card wide" id="secCard"><h2>${t('sec.title')}</h2><p class="empty">…</p></div>`);
   loadSecurity();
+  bindAppInstall();
   if ($('#offnow')) $('#offnow').onclick = async () => { $('#offnow').disabled = true; await A('/api/admin/offsite', { method: 'POST' }); loadSys(); };
   $('#bk').onclick = async () => {
     const r = await A('/api/admin/backup');
     const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'alpha-backup.db'; document.body.appendChild(a); a.click(); a.remove();
   };
 }
+
+// ---------- кабинет на главном экране телефона ----------
+const APPK = () => { const m = window.ADMIN_APP ? window.ADMIN_APP.mode() : 'desktop'; return m === 'ios' || m === 'android' ? m : m === 'desktop' ? 'desktop' : m; };
+function installSteps(m) {
+  if (m === 'ios') return `<ol><li>${t('app.ios1')}</li><li>${t('app.ios2')}</li><li>${t('app.ios3')}</li></ol>`;
+  if (m === 'android') return `<ol><li>${t('app.and1')}</li><li>${t('app.and2')}</li></ol>`;
+  return `<p class="empty">${t('app.desk')}</p>`;
+}
+function appCard() {
+  const m = APPK();
+  return `<div class="card wide" id="appCard"><h2>${t('app.title')}</h2><div class="instsd">
+    ${m === 'installed' ? `<div class="okbox">${t('app.done')}</div>` : `<p class="empty">${t('app.why')}</p>${m === 'prompt' ? `<p><button class="btn" id="appInstall">${t('app.btn')}</button></p>` : installSteps(m)}`}
+    <p class="empty">${t('app.note')}</p></div></div>`;
+}
+// плашка сверху: показывается на телефоне, пока кабинет не добавлен на экран (закрывается крестиком навсегда)
+function showInstallBar() {
+  const A = window.ADMIN_APP, bar = $('#instBar');
+  if (!A || !bar) return;
+  const m = A.mode();
+  if (m === 'installed' || !A.touch || A.bannerDismissed()) { bar.hidden = true; return; }
+  bar.innerHTML = `<span>${t(m === 'prompt' ? 'app.bar.prompt' : 'app.bar.manual')}</span>${m === 'prompt' ? `<button class="btn" id="barInstall" type="button">${t('app.btn')}</button>` : ''}<button class="x" id="barX" type="button" aria-label="×">×</button>`;
+  bar.hidden = false;
+  $('#barX').onclick = () => { A.dismissBanner(); bar.hidden = true; };
+  if ($('#barInstall')) $('#barInstall').onclick = async () => { if (await A.install()) bar.hidden = true; };
+}
+document.addEventListener('adm:installable', () => { showInstallBar(); const c = $('#appCard'); if (c) c.outerHTML = appCard(); bindAppInstall(); });
+document.addEventListener('adm:installed', () => { showInstallBar(); const c = $('#appCard'); if (c) c.outerHTML = appCard(); });
+function bindAppInstall() { const b = $('#appInstall'); if (b) b.onclick = async () => { await window.ADMIN_APP.install(); const c = $('#appCard'); if (c) c.outerHTML = appCard(); }; }
 
 // ---------- безопасность: код из телефона для владельца и устройства персонала ----------
 let tfSetup = null; // { secret, uri } пока владелец подключает телефон
@@ -383,6 +412,7 @@ async function start() {
   $('#login').hidden = true; $('#app').hidden = false;
   try { const v = sessionStorage.getItem('ad_view'); if ([...COFFEE_VIEWS, ...SHOP_VIEWS].includes(v)) view = v; } catch { /* ignore */ }
   show(view);
+  showInstallBar();
 }
 $('#days').onchange = $('#loc').onchange = load;
 $('#out').onclick = logout;
