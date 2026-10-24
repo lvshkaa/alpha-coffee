@@ -112,7 +112,7 @@ describe('список новых устройств', () => {
     const d = createDevices({ db: { exec() {}, prepare: () => ({ all: () => [{ name: 'net' }] }) }, P: () => ({}), sha: x => x, metaGet() {}, metaSet() {}, clientIp() {}, limits: {}, audit() {} });
     assert.equal(d.subnet('203.0.113.77'), d.subnet('::ffff:203.0.113.5'));
     assert.equal(d.subnet('2001:db8:1:2::9'), d.subnet('2001:0DB8:0001:0002:0000:0000:0000:0001'));
-    assert.notEqual(d.subnet('2001:db8:2:3::9'), d.subnet('2001:db8:1:2::9'));
+    assert.notEqual(d.subnet('2001:db8:1:3::9'), d.subnet('2001:db8:1:2::9'));
   });
   test('одна сеть занимает не больше 5 мест и чужие записи не вытесняет', async () => {
     const s = await startServer({ TRUST_PROXY_HOPS: '1' });
