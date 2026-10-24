@@ -109,18 +109,21 @@ describe('замок входа владельца', () => {
 describe('список новых устройств', () => {
   test('адреса одной сети в разных записях считаются одной подсетью', () => {
     const { createDevices } = require('../lib/devices');
-    const d = createDevices({ db: { exec() {} }, P: () => ({}), sha: x => x, metaGet() {}, metaSet() {}, clientIp() {}, limits: {}, audit() {} });
+    const d = createDevices({ db: { exec() {}, prepare: () => ({ all: () => [{ name: 'net' }] }) }, P: () => ({}), sha: x => x, metaGet() {}, metaSet() {}, clientIp() {}, limits: {}, audit() {} });
     assert.equal(d.subnet('203.0.113.77'), d.subnet('::ffff:203.0.113.5'));
     assert.equal(d.subnet('2001:db8:1:2::9'), d.subnet('2001:0DB8:0001:0002:0000:0000:0000:0001'));
     assert.notEqual(d.subnet('2001:db8:1:3::9'), d.subnet('2001:db8:1:2::9'));
   });
-  test('забить список нельзя: свежие записи остаются, с одного адреса записывается не больше 10 новых устройств в час', async () => {
-    const s = await startServer();
+  test('одна сеть занимает не больше 5 мест и чужие записи не вытесняет', async () => {
+    const s = await startServer({ TRUST_PROXY_HOPS: '1' });
     try {
       const A2 = await adminHeaders(s.call);
-      for (let i = 0; i < 12; i++) await s.call('POST', '/api/staff/login', { pin: '5555', locationId: 'all' }, { 'x-staff-device': String(i).padStart(2, '0').repeat(16) });
+      const reg = (i, ip) => s.call('POST', '/api/staff/login', { pin: '5555', locationId: 'all' }, { 'x-staff-device': String(i).padStart(2, '0').repeat(16), 'x-forwarded-for': ip });
+      await reg(90, '198.51.100.7'); // настоящий планшет из другой сети
+      for (let i = 0; i < 8; i++) await reg(i, '203.0.113.' + (10 + i)); // злоумышленник из одной подсети /24
       const list = (await s.call('GET', '/api/admin/devices', undefined, A2)).json.devices;
-      assert.ok(list.length > 0 && list.length <= 10, 'с одного адреса записано не больше 10 в час (раньше обычно срабатывает замок входа: 8 попыток)');
+      assert.equal(list.filter(d => d.ip.startsWith('203.0.113.')).length, 5, 'с одной подсети не больше 5');
+      assert.ok(list.some(d => d.ip === '198.51.100.7'), 'чужой планшет на месте');
     } finally { s.stop(); }
   });
 });
