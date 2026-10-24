@@ -41,6 +41,10 @@ describe('общий клуб кофейни и шоурума', () => {
     // отмена выданного заказа забирает кэшбэк назад
     assert.equal((await S.call('PATCH', '/api/admin/shop/orders/' + r.json.token, { status: 'cancelled' }, A)).status, 200);
     assert.equal(await bonusOf(phone), 0);
+    // отменённый заказ нельзя снова «выдать»: иначе кэшбэк начислился бы второй раз
+    const again = await S.call('PATCH', '/api/admin/shop/orders/' + r.json.token, { status: 'done' }, A);
+    assert.equal(again.status, 409);
+    assert.equal(await bonusOf(phone), 0);
   });
   test('бонусы за кофе тратятся в шоуруме: по QR до 30% чека, по номеру только начислить', async () => {
     await S.call('POST', '/api/staff/club/earn', { code: phone, check: 40000 }, B); // +2000 в кофейне

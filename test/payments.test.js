@@ -58,6 +58,13 @@ describe('оплата через Kaspi: сверка уведомлений', (
     assert.equal((await hook(paidEvent(o.json.token, p.price))).json.result, 'paid');
     assert.equal((await S.call('GET', '/api/shop/orders/' + o.json.token)).json.paid, true);
   });
+  test('заказ шоурума с оплатой при получении через уведомление не оплачивается', async () => {
+    const d = (await S.call('GET', '/api/admin/shop/products', undefined, A)).json;
+    const p = d.products.find(x => x.variants.some(v => v.stock > 0)), v = p.variants.find(x => x.stock > 0);
+    const o = await S.call('POST', '/api/shop/orders', { name: 'Дана', phone: '+77051112244', delivery: 'pickup', payment: 'cash', consent: true, items: [{ variantId: v.id, qty: 1 }] });
+    assert.equal((await hook(paidEvent(o.json.token, p.price))).status, 400);
+    assert.equal((await S.call('GET', '/api/shop/orders/' + o.json.token)).json.paid, false);
+  });
   test('уведомление о неизвестном заказе отклоняется', async () => {
     assert.equal((await hook(paidEvent('abcdef0123456789', 100))).status, 400);
   });
