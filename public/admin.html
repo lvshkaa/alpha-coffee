@@ -103,6 +103,17 @@ main{max-width:1100px;margin:0 auto;padding:22px max(22px,env(safe-area-inset-ri
   #csv{display:none}
 }
 .instsd{display:grid;gap:10px}
+.rsale{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-top:1px dashed var(--line);font-size:.88rem;font-weight:600;line-height:1.4}
+.rsale:first-child{border-top:0}
+.rsale small{display:block;color:var(--muted);font-weight:600;margin-top:2px}
+.rsale.gone{opacity:.65}.rsale.gone b{text-decoration:line-through}
+.rsale .why{color:var(--red)}
+.rsale .rtag{font-size:.74rem;font-weight:800;padding:3px 10px;border-radius:999px;background:#f3e1e3;color:var(--red)}
+.rform{flex:1 1 100%;display:grid;gap:8px;padding:12px;border-radius:12px;background:var(--cream-2)}
+.rform[hidden]{display:none}
+.rform p{margin:0}
+.rform select{font:inherit;font-size:15px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--espresso)}
+.rform .acts{display:flex;gap:8px;flex-wrap:wrap}
 /* точки */
 .plist{display:grid;gap:12px;margin-top:14px}
 .pl{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--paper);display:grid;gap:8px}

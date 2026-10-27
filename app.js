@@ -238,7 +238,7 @@ const baseUrl = req => {
 
 // журнал действий: кто и что менял
 // шоурум одежды: каталог, склад, заказы (lib/shop.js)
-const shop = require('./lib/shop').createShop({ db, tx, P, provider, clean, dayStart, baseUrl, langOf, readBody, limits, clientIp, legalVersion: company.legalVersion, dataDir: DATA });
+const shop = require('./lib/shop').createShop({ db, tx, P, provider, clean, dayStart, baseUrl, langOf, readBody, limits, clientIp, legalVersion: company.legalVersion, dataDir: DATA, audit, tzH: TZ_OFFSET_H });
 // расходники кофейни: стоп-лист «что заканчивается» (lib/supplies.js)
 const supplies = require('./lib/supplies').createSupplies({ db, P, clean, locById });
 

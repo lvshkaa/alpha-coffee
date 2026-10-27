@@ -315,7 +315,36 @@
         <p class="err" id="saleErr"></p>
         <button class="btn" id="saleGo" style="width:100%;justify-content:center;margin-top:6px" ${cart.length ? '' : 'disabled'}>${ic('check')} ${t('sa.sale.go', { sum: fmt(toPay) })}</button>
         ${lastSale ? `<p class="okmsg" style="margin-top:10px">${t('sa.sale.done', { sum: fmt(lastSale.toPay ?? lastSale.total) })}${lastSale.bonus !== null && lastSale.bonus !== undefined ? ' ' + t('sa.club.done', { b: lastSale.bonusUsed, cb: lastSale.cashback, left: lastSale.bonus }) : ''}</p>` : ''}
-        <p class="empty" style="margin-top:10px">${t('sa.sale.hint')}</p></div></div>`;
+        <p class="empty" style="margin-top:10px">${t('sa.sale.hint')}</p></div></div>
+      <div class="card" style="margin-top:16px" id="recentCard"><h2>${t('rt.title')}</h2><p class="empty">${t(SELLER ? 'rt.hint.seller' : 'rt.hint')}</p><div id="recentList"><p class="empty">…</p></div></div>`;
+    loadRecent();
+    async function loadRecent() {
+      let list = [];
+      try { list = await J(API + '/sales/recent' + (SELLER ? '' : '?days=30')); } catch { return; }
+      const box = $('#recentList'); if (!box) return;
+      const REASONS = ['rt.r1', 'rt.r2', 'rt.r3', 'rt.r4'];
+      box.innerHTML = list.length ? list.slice(0, SELLER ? 30 : 40).map(s => {
+        const gone = s.status === 'cancelled';
+        return `<div class="rsale ${gone ? 'gone' : ''}"><div><b>№${s.number} · ${dt(s.createdAt)}</b> · ${fmt(s.total)} · ${esc(tp('sa.pay.' + s.payment))}${s.member ? ' · ' + esc(tp('rt.member')) : ''}
+          <small>${s.items.map(i => `${i.qty}× ${esc(i.name)} ${esc(vname(i))}`).join(', ')}</small>${gone ? `<small class="why">${esc(s.comment || tp('rt.returned'))}</small>` : ''}</div>
+          ${gone ? `<span class="rtag">${t('rt.returned')}</span>` : `<button type="button" class="btn sec sm" data-rtopen="${s.token}">${t('rt.btn')}</button>`}
+          <form class="rform" data-rtform="${s.token}" hidden><p>${t('rt.q', { n: s.number, sum: fmt(s.total) })}</p>
+            <select name="reason">${REASONS.map(k => `<option value="${esc(tp(k))}">${esc(tp(k))}</option>`).join('')}</select>
+            <div class="acts"><button class="btn sm">${t('rt.confirm')}</button><button type="button" class="btn sec sm" data-rtcancel>${t('pl.cancel')}</button></div>
+            <small>${t('rt.money')}</small><p class="err" data-rterr></p></form></div>`;
+      }).join('') : `<p class="empty">${t('rt.none')}</p>`;
+      box.onclick = e => {
+        const o = e.target.closest('[data-rtopen]'), c = e.target.closest('[data-rtcancel]');
+        if (o) { box.querySelectorAll('[data-rtform]').forEach(f => f.hidden = f.dataset.rtform !== o.dataset.rtopen); }
+        if (c) c.closest('form').hidden = true;
+      };
+      box.onsubmit = async e => {
+        const f = e.target.closest('[data-rtform]'); if (!f) return;
+        e.preventDefault();
+        try { await post(API + '/sales/' + f.dataset.rtform + '/return', { reason: f.reason.value }); await say(tp('rt.done')); cart = []; sale(); }
+        catch (ex) { f.querySelector('[data-rterr]').textContent = ex.message; }
+      };
+    }
     $('#saleName').oninput = e => { saleName = e.target.value; };
     $('#salePhone').oninput = e => { salePhone = e.target.value; };
     if ($('#clubCode')) {
@@ -381,6 +410,20 @@
           <label>${t('sa.i.orpaste')}<textarea id="impText" style="min-height:120px" placeholder="Раздел;Название;Размер;Цвет;Цена;Остаток&#10;Куртки;Бомбер;M;Хаки;35900;3"></textarea></label></div>
         <p class="err" id="impErr"></p><div id="impOk"></div>
         <button class="btn" id="impGo">${ic('rotate-ccw')} ${t('sa.i.go')}</button></div>
+      <div class="card" style="grid-column:1/-1"><h2>${t('hi.title')}</h2>
+        <div class="hintbox"><ol class="steps"><li>${t('hi.s1')}</li><li>${t('hi.s2')}</li><li>${t('hi.s3')}</li></ol></div>
+        <div class="tw" style="margin-top:12px"><table class="t sample"><thead><tr>${['date', 'cat', 'name', 'size', 'color', 'qty', 'sum', 'pay'].map(k => `<th>${t('hi.c.' + k)}</th>`).join('')}</tr></thead>
+          <tbody><tr><td>24.09.2026</td><td>Куртки</td><td>Бомбер</td><td>M</td><td>Хаки</td><td>1</td><td>35900</td><td>Kaspi</td></tr>
+          <tr class="what">${['date', 'cat', 'name', 'size', 'color', 'qty', 'sum', 'pay'].map(k => `<td>${t('hi.d.' + k)}</td>`).join('')}</tr></tbody></table></div>
+        <ul class="rules">${['r1', 'r2', 'r3', 'r4'].map(k => `<li>${t('hi.' + k)}</li>`).join('')}</ul>
+        <button class="btn sec" id="hiSample" style="margin-top:4px">${t('hi.sample')}</button>
+        <div class="fgrid" style="grid-template-columns:1fr;margin-top:16px">
+          <div class="field"><span class="flabel">${t('sa.i.file')}</span><div class="filepick"><label class="btn sec">${t('sa.i.pick')}<input type="file" id="hiFile" accept=".csv,text/csv,text/plain"></label><span id="hiName" class="empty">${t('sa.i.nofile')}</span></div></div>
+          <label>${t('sa.i.orpaste')}<textarea id="hiText" style="min-height:110px" placeholder="Дата;Раздел;Название;Размер;Цвет;Количество;Сумма;Оплата"></textarea></label>
+          <label class="switch"><input type="checkbox" id="hiCreate" checked>${t('hi.create')}</label></div>
+        <p class="err" id="hiErr"></p><div id="hiOk"></div>
+        <button class="btn" id="hiGo">${ic('rotate-ccw')} ${t('hi.go')}</button>
+        <h3 style="margin-top:18px;font-size:1rem">${t('hi.batches')}</h3><div id="hiBatches"><p class="empty">…</p></div></div>
       <div class="card"><h2>${t('sa.e.title')}</h2><p class="empty" style="margin-bottom:12px">${t('sa.e.hint')}</p>
         <div class="dlrow"><button class="btn" data-dl="stock">${t('sa.e.stock')}</button><p>${t('sa.e.stockd')}</p></div>
         <div class="dlrow"><button class="btn sec" data-dl="sales">${t('sa.e.sales')}</button><p>${t('sa.e.salesd')}</p></div></div></div>`;
@@ -395,7 +438,47 @@
       $('#impName').className = 'okmsg';
       $('#impName').innerHTML = `${ic('check')} ${esc(f.name)}: ${t('sa.i.picked', { n })}`;
     };
+    // --- история продаж из 1С ---
+    $('#hiFile').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const buf = await f.arrayBuffer();
+      let text = new TextDecoder('utf-8').decode(buf);
+      if (text.includes('\uFFFD')) text = new TextDecoder('windows-1251').decode(buf);
+      $('#hiText').value = text;
+      $('#hiName').className = 'okmsg';
+      $('#hiName').innerHTML = `${ic('check')} ${esc(f.name)}: ${t('sa.i.picked', { n: text.split(/\r?\n/).filter(s => s.trim()).length })}`;
+    };
+    async function loadBatches() {
+      const box = $('#hiBatches'); if (!box) return;
+      let list = []; try { list = await J('/api/admin/shop/import/history'); } catch { return; }
+      const d = ts => new Date(ts).toLocaleDateString(LOCALE, { timeZone: 'Asia/Almaty', day: '2-digit', month: '2-digit', year: 'numeric' });
+      box.innerHTML = list.length ? list.map(b => `<div class="rsale"><div><b>${d(b.from)} – ${d(b.to)}</b> · ${fmt(b.revenue)}<small>${t('hi.batch', { n: b.orders, t: dt(b.at) })}</small></div><button type="button" class="btn sec sm" data-hiundo="${b.batch}">${t('hi.undo')}</button></div>`).join('') : `<p class="empty">${t('hi.nobatches')}</p>`;
+    }
+    loadBatches();
     el.onclick = async e => {
+      if (e.target.closest('#hiSample')) {
+        const csv = '\ufeff' + ['Дата;Раздел;Название;Размер;Цвет;Количество;Сумма;Оплата', '24.09.2026;Куртки;Бомбер;M;Хаки;1;35900;Kaspi', '25.09.2026;Платья;Платье миди;42;Чёрный;2;57000;Карта', '26.09.2026;Куртки;Бомбер;L;Хаки;1;35900;Наличные'].join('\r\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+        a.download = 'alpha-showroom-istoriya-obrazec.csv'; document.body.appendChild(a); a.click(); a.remove();
+        return;
+      }
+      if (e.target.closest('#hiGo')) {
+        $('#hiErr').textContent = ''; $('#hiOk').innerHTML = '';
+        const btn = $('#hiGo'); btn.disabled = true;
+        try {
+          const r = await post('/api/admin/shop/import/history', { csv: $('#hiText').value, create: $('#hiCreate').checked });
+          const d = ts => new Date(ts).toLocaleDateString(LOCALE, { timeZone: 'Asia/Almaty' });
+          $('#hiOk').innerHTML = `<p class="okmsg">${t('hi.ok', { n: r.orders, u: r.units, s: fmt(r.revenue), a: d(r.from), b: d(r.to) })}</p>${r.newProducts ? `<p class="empty">${t('hi.newp', { n: r.newProducts })}</p>` : ''}${r.returnsSkipped ? `<p class="empty">${t('hi.ret', { n: r.returnsSkipped })}</p>` : ''}${r.errorsTotal ? `<div class="warnbox" style="margin-top:8px"><b>${t('hi.errs', { n: r.errorsTotal })}</b><br>${r.errors.map(esc).join('<br>')}${r.errorsTotal > r.errors.length ? '<br>…' : ''}</div>` : ''}`;
+          $('#hiText').value = ''; $('#hiName').className = 'empty'; $('#hiName').textContent = tp('sa.i.nofile'); loadBatches();
+        } catch (ex) { $('#hiErr').textContent = ex.message; }
+        btn.disabled = false; return;
+      }
+      const un = e.target.closest('[data-hiundo]');
+      if (un) {
+        if (!(await ask(tp('hi.undoq'), { ok: tp('hi.undo'), danger: true }))) return;
+        try { await J('/api/admin/shop/import/history/' + un.dataset.hiundo, { method: 'DELETE' }); loadBatches(); } catch (ex) { say(ex.message); }
+        return;
+      }
       if (e.target.closest('#impSample')) {
         // образец открывается в Excel: «;» и BOM, чтобы кириллица не превратилась в кракозябры
         const csv = '﻿' + ['Раздел;Название;Размер;Цвет;Цена;Остаток', 'Куртки;Бомбер;S;Хаки;35900;2', 'Куртки;Бомбер;M;Хаки;35900;3', 'Платья;Платье миди;42;Чёрный;28500;1'].join('\r\n');
