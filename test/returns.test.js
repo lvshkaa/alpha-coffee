@@ -152,3 +152,40 @@ describe('история продаж из 1С', () => {
     await S.call('DELETE', '/api/admin/shop/import/history/' + r.json.batch, undefined, A);
   });
 });
+
+describe('защита возвратов и истории', () => {
+  let sellerB, saleA;
+  test('продавец видит и возвращает только свои продажи; менеджер любые', async () => {
+    await S.call('POST', '/api/admin/staff', { name: 'Продавец Б', role: 'seller', pin: '56785678' }, A);
+    sellerB = { 'x-staff-token': (await S.call('POST', '/api/staff/login', { pin: '56785678', locationId: 'alfarabi5' })).json.token };
+    const v = (await flat()).find(x => x.v.stock >= 2);
+    saleA = (await S.call('POST', '/api/staff/shop/sale', { payment: 'cash', items: [{ variantId: v.v.id, qty: 1 }] }, SEL)).json.token;
+    assert.ok((await S.call('GET', '/api/staff/shop/sales/recent', undefined, SEL)).json.some(s => s.token === saleA));
+    assert.ok(!(await S.call('GET', '/api/staff/shop/sales/recent', undefined, sellerB)).json.some(s => s.token === saleA), 'чужая продажа не видна');
+    const r = await S.call('POST', `/api/staff/shop/sales/${saleA}/return`, { reason: 'чужая' }, sellerB);
+    assert.equal(r.status, 403); assert.match(r.json.error, /свою продажу/);
+    assert.ok((await S.call('GET', '/api/staff/shop/sales/recent', undefined, B)).json.some(s => s.token === saleA), 'менеджер видит все продажи');
+  });
+  test('продажу владельца продавец вернуть не может, владелец может', async () => {
+    const v = (await flat()).find(x => x.v.stock >= 2);
+    const own = (await S.call('POST', '/api/admin/shop/sale', { payment: 'cash', items: [{ variantId: v.v.id, qty: 1 }] }, A)).json.token;
+    assert.equal((await S.call('POST', `/api/staff/shop/sales/${own}/return`, { reason: 'тест' }, SEL)).status, 403);
+    assert.equal((await S.call('POST', `/api/admin/shop/sales/${own}/return`, { reason: 'владелец вернул' }, A)).status, 200);
+  });
+  test('причина с «import:» не прячет запись из журнала склада', async () => {
+    const r = await S.call('POST', `/api/staff/shop/sales/${saleA}/return`, { reason: 'import:спрятать' }, SEL);
+    assert.equal(r.status, 200);
+    const mv = (await S.call('GET', '/api/admin/shop/moves?days=1', undefined, A)).json.find(m => m.reason === 'cancel' && m.ref === saleA);
+    assert.ok(mv, 'возврат виден в журнале'); assert.ok(!/^import:/i.test(mv.note));
+  });
+  test('гостевой заказ с комментарием «import:…» не попадает под отмену загрузки истории', async () => {
+    const h = await S.call('POST', '/api/admin/shop/import/history', { csv: 'Дата;Название;Количество;Сумма\n' + daysAgo(3) + ';Защитный тест;1;1000' }, A);
+    assert.equal(h.status, 200);
+    const v = (await flat()).find(x => x.v.stock >= 2 && x.p.active);
+    const g = await S.call('POST', '/api/shop/orders', { name: 'Гостья', phone: '+77051230000', delivery: 'pickup', payment: 'cash', consent: true, comment: 'import:' + h.json.batch, items: [{ variantId: v.v.id, qty: 1 }] });
+    assert.equal(g.status, 201);
+    assert.equal((await S.call('DELETE', '/api/admin/shop/import/history/' + h.json.batch, undefined, A)).status, 200);
+    assert.equal((await S.call('GET', '/api/shop/orders/' + g.json.token)).status, 200, 'заказ гостьи на месте');
+    assert.equal((await S.call('GET', '/api/admin/shop/import/history', undefined, A)).json.length, 0);
+  });
+});
