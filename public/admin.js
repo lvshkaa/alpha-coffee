@@ -16,7 +16,7 @@ const stars = n => Array.from({ length: 5 }, (_, i) => ic('star', i < n ? '' : '
 
 // ---------- вкладки ----------
 // два раздела: кофейня (аналитика, сотрудники…) и шоурум (заказы, товары, склад…; admin-shop.js)
-const COFFEE_VIEWS = ['stats', 'staff', 'reviews', 'menu', 'news', 'sys'];
+const COFFEE_VIEWS = ['stats', 'staff', 'locs', 'reviews', 'menu', 'news', 'sys'];
 const SHOP_VIEWS = ['sstats', 'sorders', 'sprod', 'sstock', 'ssale', 'simport'];
 const lastView = { today: 'today', coffee: 'stats', shop: 'sstats' };
 const ALL_VIEWS = ['today', ...COFFEE_VIEWS, ...SHOP_VIEWS];
@@ -41,11 +41,83 @@ async function load() {
     if (view === 'today') await loadToday();
     else if (view === 'stats') await loadStats();
     else if (view === 'staff') await loadStaff();
+    else if (view === 'locs') await loadPlaces();
     else if (view === 'reviews') await loadReviews();
     else if (view === 'menu') await loadMenu();
     else if (view === 'news') await loadNews();
     else await loadSys();
   } catch (e) { /* нет связи */ }
+}
+
+// ---------- точки кофейни: добавление новой, правка, открытие ----------
+let plEdit = null; // id точки в режиме правки или 'new' для новой
+async function refreshLocs() {
+  const locs = await fetch('/api/locations').then(r => r.json());
+  for (const k of Object.keys(LOCS)) delete LOCS[k];
+  locs.forEach(l => LOCS[l.id] = l);
+  const sel = $('#loc'), cur = sel.value;
+  sel.innerHTML = `<option value="">${tp('ad.allloc')}</option>` + locs.map(l => `<option value="${l.id}">${esc(tr(l, 'address'))}</option>`).join('');
+  sel.value = cur;
+}
+function placeForm(l) {
+  const v = k => esc(l && l[k] !== undefined ? l[k] : '');
+  const soon = l ? (l.status || 'open') === 'soon' : true;
+  return `<form class="plform" data-plform="${l ? l.id : 'new'}">
+    <label class="w2">${t('pl.f.address')}<input name="address" required maxlength="80" value="${v('address')}" placeholder="${esc(tp('pl.f.address.ph'))}"></label>
+    <label class="w2">${t('pl.f.sub')}<input name="sub" maxlength="80" value="${v('sub')}" placeholder="${esc(tp('pl.f.sub.ph'))}"></label>
+    <label>${t('pl.f.address_kk')}<input name="address_kk" maxlength="80" value="${v('address_kk')}"></label>
+    <label>${t('pl.f.address_en')}<input name="address_en" maxlength="80" value="${v('address_en')}"></label>
+    <label>${t('pl.f.open')}<input name="open" type="time" required value="${v('open') || '08:00'}"></label>
+    <label>${t('pl.f.close')}<input name="close" type="time" required value="${v('close') || '22:00'}"></label>
+    <label class="w2">${t('pl.f.link')}<input name="link2gis" type="url" inputmode="url" maxlength="300" value="${v('link2gis')}" placeholder="https://go.2gis.com/…"><small>${t('pl.f.link.hint')}</small></label>
+    ${l && !soon ? '' : `<div class="w2 radios"><label><input type="radio" name="status" value="soon" ${soon ? 'checked' : ''}> ${t('pl.st.soon')}</label><label><input type="radio" name="status" value="open" ${soon ? '' : 'checked'}> ${t('pl.st.opennow')}</label></div>
+    <label class="w2">${t('pl.f.soon')}<input name="soon" maxlength="60" value="${v('soon')}" placeholder="${esc(tp('pl.f.soon.ph'))}"><small>${t('pl.f.soon.hint')}</small></label>`}
+    <p class="err w2" data-plerr></p>
+    <div class="w2" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn">${t(l ? 'pl.save' : 'pl.add')}</button><button type="button" class="btn sec" data-plcancel>${t('pl.cancel')}</button></div>
+  </form>`;
+}
+async function loadPlaces() {
+  const r = await A('/api/admin/places');
+  if (r.status === 401 || r.status === 429) return logout();
+  const list = await r.json(), box = $('#view-locs');
+  box.innerHTML = `<div class="card"><div class="bar"><h2>${t('pl.title')}</h2>${plEdit === 'new' ? '' : `<button class="btn" type="button" data-pladd>${ic('plus')} ${t('pl.addbtn')}</button>`}</div>
+    <p class="empty">${t('pl.hint')}</p>
+    ${plEdit === 'new' ? placeForm(null) : ''}
+    <div class="plist">${list.map(l => {
+      const soon = (l.status || 'open') === 'soon';
+      return `<div class="pl ${soon ? 'soon' : ''}"><h3>${esc(l.address)} <span class="plst ${soon ? 'soon' : ''}">${soon ? t('pl.st.soon') + (l.soon ? ' · ' + esc(l.soon) : '') : t('pl.st.open')}</span></h3>
+        <div class="meta">${l.sub ? esc(l.sub) + ' · ' : ''}${l.open} – ${l.close} · ${t('pl.orders', { n: l.orders })}<br>
+          ${l.link2gis ? `<a href="${esc(l.link2gis)}" target="_blank" rel="noopener">${t('pl.open2gis')} ↗</a>` : t('pl.nolink')}</div>
+        ${plEdit === l.id ? placeForm(l) : `<div class="acts">${soon ? `<button class="btn" type="button" data-plopen="${l.id}">${t('pl.openbtn')}</button>` : ''}<button class="btn sec" type="button" data-pledit="${l.id}">${t('pl.edit')}</button>${soon && !l.base && !l.orders ? `<button class="btn sec" type="button" data-pldel="${l.id}">${t('pl.del')}</button>` : ''}</div>`}
+      </div>`;
+    }).join('')}</div></div>`;
+  const send = async (url, method, body) => { const res = await A(url, { method, body: JSON.stringify(body) }); const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || 'Error'); return j; };
+  box.onclick = async e => {
+    const b = e.target.closest('[data-pladd],[data-pledit],[data-plcancel],[data-plopen],[data-pldel]'); if (!b) return;
+    if (b.dataset.pladd !== undefined) { plEdit = 'new'; return loadPlaces(); }
+    if (b.dataset.pledit) { plEdit = b.dataset.pledit; return loadPlaces(); }
+    if (b.dataset.plcancel !== undefined) { plEdit = null; return loadPlaces(); }
+    const l = list.find(x => x.id === (b.dataset.plopen || b.dataset.pldel));
+    try {
+      if (b.dataset.plopen) {
+        if (!(await ask(tp('pl.openq', { a: l.address }), { ok: tp('pl.openbtn') }))) return;
+        await send('/api/admin/places/' + l.id, 'PATCH', { status: 'open' }); await say(tp('pl.opened'));
+      } else {
+        if (!(await ask(tp('pl.delq', { a: l.address }), { ok: tp('pl.del'), danger: true }))) return;
+        await send('/api/admin/places/' + l.id, 'DELETE', {});
+      }
+      await refreshLocs(); loadPlaces();
+    } catch (ex) { say(ex.message); }
+  };
+  box.onsubmit = async e => {
+    const f = e.target.closest('[data-plform]'); if (!f) return;
+    e.preventDefault();
+    const fd = Object.fromEntries(new FormData(f).entries()), id = f.dataset.plform;
+    try {
+      if (id === 'new') { await send('/api/admin/places', 'POST', fd); plEdit = null; await refreshLocs(); await loadPlaces(); say(tp('pl.added')); }
+      else { await send('/api/admin/places/' + id, 'PATCH', fd); plEdit = null; await refreshLocs(); loadPlaces(); }
+    } catch (ex) { f.querySelector('[data-plerr]').textContent = ex.message; }
+  };
 }
 
 // ---------- «Сегодня»: что происходит прямо сейчас ----------

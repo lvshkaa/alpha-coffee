@@ -21,7 +21,10 @@ function localMinutes() {
   return +p.find(x => x.type === 'hour').value * 60 + +p.find(x => x.type === 'minute').value;
 }
 const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3);
-const isOpen = l => { const n = localMinutes(); return n >= toMin(l.open) && n < toMin(l.close); };
+const isOpen = l => { if (l.status === 'soon') return false; const n = localMinutes(); return n >= toMin(l.open) && n < toMin(l.close); };
+// ссылка на точку в 2GIS: своя, если руководитель её указал, иначе поиск по адресу
+const gisUrl = l => l.link2gis || 'https://2gis.kz/petropavlovsk/search/' + encodeURIComponent('ALPHA Coffee ' + l.address);
+const soonBadge = l => `<span class="badge soon">${t('places.soon')}${l.soon ? ' · ' + esc(l.soon) : ''}</span>`;
 const locName = l => tr(l, 'address') + (tr(l, 'sub') ? ' (' + tr(l, 'sub') + ')' : '');
 
 // --- цены: участникам клуба сироп бесплатно ---
@@ -123,16 +126,15 @@ function renderLocs() {
     const l = LOCS[0], open = isOpen(l);
     $('#locs').innerHTML = `<div class="loc-one"><div class="pin">${ic('map-pin')}</div>
       <div class="addr"><span>${t('places.city')}</span><h3>${esc(tr(l, 'address'))}</h3></div>
-      <div class="when">${ic('clock')}<div><b>${l.open} – ${l.close}</b><small>${t('places.daily')}</small></div><span class="badge ${open ? 'open' : 'closed'}">${open ? t('places.open') : t('places.closed')}</span></div>
-      <a class="btn fill" href="https://2gis.kz/petropavlovsk/search/${encodeURIComponent('ALPHA Coffee ' + l.address)}" target="_blank" rel="noopener">${t('places.go')} ↗</a></div>`;
+      <div class="when">${ic('clock')}<div><b>${l.open} – ${l.close}</b><small>${t('places.daily')}</small></div>${l.status === 'soon' ? soonBadge(l) : `<span class="badge ${open ? 'open' : 'closed'}">${open ? t('places.open') : t('places.closed')}</span>`}</div>
+      <a class="btn fill" href="${esc(gisUrl(l))}" target="_blank" rel="noopener">${t('places.go')} ↗</a></div>`;
     return;
   }
   $('#locs').innerHTML = LOCS.map(l => {
     const open = isOpen(l);
-    const q = encodeURIComponent('ALPHA Coffee ' + l.address);
     return `<div class="loc"><div><h3>${esc(tr(l, 'address'))}</h3>${tr(l, 'sub') ? `<div class="sub">${esc(tr(l, 'sub'))}</div>` : ''}<div class="hrs">${l.open} – ${l.close}</div></div>
-    <div class="loc-end"><span class="badge ${open ? 'open' : 'closed'}">${open ? t('places.open') : t('places.closed')}</span>
-    <a href="https://2gis.kz/petropavlovsk/search/${q}" target="_blank" rel="noopener">${t('places.route')}</a></div></div>`;
+    <div class="loc-end">${l.status === 'soon' ? soonBadge(l) : `<span class="badge ${open ? 'open' : 'closed'}">${open ? t('places.open') : t('places.closed')}</span>`}
+    <a href="${esc(gisUrl(l))}" target="_blank" rel="noopener">${t('places.route')}</a></div></div>`;
   }).join('');
 }
 
@@ -324,7 +326,7 @@ function renderCart() {
   // одна открытая кофейня: выбираем её сразу, гостю не нужно ничего выбирать
   if (LOCS.length === 1 && isOpen(LOCS[0])) form.locationId = LOCS[0].id;
   const opts = `<option value="">${t('cart.choose')}</option>` + LOCS.map(l =>
-    `<option value="${l.id}" ${isOpen(l) ? '' : 'disabled'} ${form.locationId === l.id ? 'selected' : ''}>${esc(locName(l))} · ${isOpen(l) ? t('cart.until', { t: l.close }) : t('cart.closed')}</option>`).join('');
+    `<option value="${l.id}" ${isOpen(l) ? '' : 'disabled'} ${form.locationId === l.id ? 'selected' : ''}>${esc(locName(l))} · ${l.status === 'soon' ? t('places.soon') : isOpen(l) ? t('cart.until', { t: l.close }) : t('cart.closed')}</option>`).join('');
 
   const total = cartTotal(), mb = maxBonus();
   const useBonus = member() && form.useBonus && mb > 0;

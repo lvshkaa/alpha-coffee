@@ -50,6 +50,7 @@ const ERR = {
   needName: ['Укажите имя', 'Атыңызды жазыңыз', 'Please enter your name'],
   needPhone: ['Укажите телефон', 'Телефон нөміріңізді жазыңыз', 'Please enter your phone number'],
   needLoc: ['Выберите кофейню', 'Кофеханаңызды таңдаңыз', 'Please choose a coffee shop'],
+  soon: ['Эта кофейня ещё не открылась. Выберите другую точку.', 'Бұл кофехана әлі ашылған жоқ. Басқа нүктені таңдаңыз.', 'This coffee shop has not opened yet. Please choose another location.'],
   closed: ['Эта кофейня сейчас закрыта ({o}–{c})', 'Бұл кофехана қазір жабық ({o}–{c})', 'This coffee shop is closed right now ({o}–{c})'],
   emptyCart: ['Корзина пуста', 'Себет бос', 'Your cart is empty'],
   badItem: ['Некорректная позиция в корзине', 'Себеттегі позиция дұрыс емес', 'Invalid item in the cart'],
@@ -222,7 +223,8 @@ function localMinutes() {
   return +p.find(x => x.type === 'hour').value * 60 + +p.find(x => x.type === 'minute').value;
 }
 const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3);
-const isOpen = l => { if (FORCE_OPEN) return true; const n = localMinutes(); return n >= toMin(l.open) && n < toMin(l.close); };
+// точка «Скоро открытие» закрыта для заказов всегда, даже в тестах с FORCE_OPEN
+const isOpen = l => { if (l.status === 'soon') return false; if (FORCE_OPEN) return true; const n = localMinutes(); return n >= toMin(l.open) && n < toMin(l.close); };
 const dayStart = ts => Math.floor((ts + TZ_OFFSET_H * 3600e3) / 86400e3) * 86400e3 - TZ_OFFSET_H * 3600e3;
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 // вычищаем управляющие символы: имена и комментарии потом попадают в выгрузки, логи и экраны
@@ -481,6 +483,8 @@ const clubcard = require('./lib/clubcard').createClubCard({ db, tx, P, clean, no
 // Без этого старые SMS-сессии удаляются: иначе по номеру можно было бы войти в чужой аккаунт и тратить бонусы онлайн.
 const SMS_LOGIN = process.env.SMS_LOGIN === '1';
 if (!SMS_LOGIN) P("DELETE FROM sessions WHERE kind != 'card'").run();
+// точки: добавление и правка в кабинете руководителя (вкладка «Точки»)
+const places = require('./lib/places').createPlaces({ db, P, locations, locById, clean, audit });
 const devices = require('./lib/devices').createDevices({ db, P, sha, metaGet, metaSet, clientIp, limits, audit });
 // экран «Сегодня» и демо-данные для показа клиенту (демо только при ALLOW_DEMO=1)
 const todayCalc = require('./lib/today').createToday({ db, tzH: TZ_OFFSET_H, sla: PREP_SLA_MIN });
@@ -506,6 +510,7 @@ function priceOrder(body, customer, lang) {
   if (!name) return { error: E(lang, 'needName') };
   if (phone.replace(/\D/g, '').length < 10) return { error: E(lang, 'needPhone') };
   if (!loc) return { error: E(lang, 'needLoc') };
+  if (loc.status === 'soon') return { error: E(lang, 'soon') };
   if (!isOpen(loc)) return { error: E(lang, 'closed', { o: loc.open, c: loc.close }) };
   if (!Array.isArray(body.items) || !body.items.length || body.items.length > 30) return { error: E(lang, 'emptyCart') };
 
@@ -615,7 +620,7 @@ function jsonLd(base) {
     '@context': 'https://schema.org', '@type': 'CafeOrCoffeeShop', name: 'ALPHA Coffee', url: base + '/', image: base + '/icons/icon-512.png',
     servesCuisine: 'Coffee', priceRange: '₸₸', inLanguage: ['ru', 'kk', 'en'], slogan: 'С этого начинается утро', hasMenu: base + '/#menu',
     potentialAction: { '@type': 'OrderAction', target: { '@type': 'EntryPoint', urlTemplate: base + '/#menu', actionPlatform: 'http://schema.org/DesktopWebPlatform' }, deliveryMethod: 'http://purl.org/goodrelations/v1#DeliveryModePickUp' },
-    department: locations.map(l => ({
+    department: locations.filter(l => l.status !== 'soon').map(l => ({
       '@type': 'CafeOrCoffeeShop', name: 'Alpha ' + l.address, image: base + '/icons/icon-512.png',
       address: { '@type': 'PostalAddress', streetAddress: l.address + (l.sub ? ', ' + l.sub : ''), addressLocality: 'Петропавловск', addressCountry: 'KZ' },
       openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], opens: l.open, closes: l.close }]
@@ -1241,6 +1246,7 @@ async function api(req, res, url) {
       }
       return send(400, { error: 'Неизвестное действие' });
     }
+    if (await places.admin(req, p, send, readBody)) return;
     if (await devices.admin(req, p, send, readBody)) return;
     // второй шаг входа: подключение телефона (ключ ждёт подтверждения кодом), отключение только с кодом
     if (p.startsWith('/api/admin/2fa')) {

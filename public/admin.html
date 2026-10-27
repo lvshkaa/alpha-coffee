@@ -103,6 +103,25 @@ main{max-width:1100px;margin:0 auto;padding:22px max(22px,env(safe-area-inset-ri
   #csv{display:none}
 }
 .instsd{display:grid;gap:10px}
+/* точки */
+.plist{display:grid;gap:12px;margin-top:14px}
+.pl{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--paper);display:grid;gap:8px}
+.pl.soon{border-style:dashed;border-color:var(--caramel-2)}
+.pl h3{font-family:var(--serif);font-size:1.3rem;margin:0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pl .meta{color:var(--muted);font-size:.86rem;font-weight:600;line-height:1.5}
+.pl .meta a{color:var(--caramel);font-weight:800}
+.pl .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.plst{font-size:.74rem;font-weight:800;padding:3px 10px;border-radius:999px;background:#e6f0df;color:#2f5a2a;font-family:var(--sans)}
+.plst.soon{background:#f3e3e5;color:var(--caramel)}
+.plform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;padding:16px;border-radius:16px;background:var(--cream-2)}
+.plform label{display:grid;gap:5px;font-size:.78rem;font-weight:700;color:var(--brown)}
+.plform label small{font-weight:500;color:var(--muted);line-height:1.4}
+.plform input{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--espresso);width:100%}
+.plform .w2{grid-column:1/-1}
+.plform .radios{display:flex;gap:14px;flex-wrap:wrap;font-weight:600;font-size:.9rem;color:var(--espresso)}
+.plform .radios label{display:flex;gap:6px;align-items:center;font-size:.9rem}
+.plform .radios input{width:auto}
+@media(max-width:700px){.plform{grid-template-columns:minmax(0,1fr)}}
 /* экран «Сегодня» */
 .tdhead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
 .tdhead h2{font-family:var(--serif);font-size:1.6rem;line-height:1.15}
@@ -337,6 +356,7 @@ ul.rules b{color:var(--brown)}
   <div class="tabs" id="coffeeTabs">
     <button data-view="stats" class="on"><span data-ic="clock"></span> <span data-i18n="ad.tab.stats">Аналитика</span></button>
     <button data-view="staff"><span data-ic="users"></span> <span data-i18n="ad.tab.staff">Сотрудники</span></button>
+    <button data-view="locs"><span data-ic="map-pin"></span> <span data-i18n="pl.tab">Точки</span></button>
     <button data-view="reviews"><span data-ic="message-circle"></span> <span data-i18n="ad.tab.reviews">Отзывы</span></button>
     <button data-view="menu"><span data-ic="coffee"></span> <span data-i18n="ad.tab.menu">Меню и цены</span></button>
     <button data-view="news"><span data-ic="megaphone"></span> <span data-i18n="ad.tab.news">Рассылки</span></button>
@@ -354,6 +374,7 @@ ul.rules b{color:var(--brown)}
     <div id="view-today"></div>
     <div id="view-stats" hidden></div>
     <div id="view-staff" hidden></div>
+    <div id="view-locs" hidden></div>
     <div id="view-reviews" hidden></div>
     <div id="view-menu" hidden></div>
     <div id="view-news" hidden></div>

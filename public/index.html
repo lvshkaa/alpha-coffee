@@ -138,6 +138,7 @@ header.solid{background:rgba(245,238,230,.92);backdrop-filter:blur(10px);box-sha
 .badge{font-size:.72rem;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .badge.open{background:#e3efd6;color:#40691f}
 .badge.closed{background:#f2dde0;color:#9e1f33}
+.badge.soon{background:#f3e3e5;color:var(--caramel)}
 .loc-end{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .loc-end a{font-size:.8rem;font-weight:700;color:var(--caramel)}
 @media(max-width:760px){.loc-grid{grid-template-columns:1fr}}
@@ -213,7 +214,11 @@ footer .logo{color:var(--caramel-2)}
 .qrfull-in span{color:var(--muted);font-size:.88rem}
 /* телефон: разделы меню лентой */
 @media(max-width:640px){.tabs{flex-wrap:nowrap;overflow-x:auto;margin-left:-20px;margin-right:-20px;padding:0 20px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}.tab{flex:none}}
-.nav ul a.to-shop{color:var(--caramel);opacity:1}
+/* переход в шоурум: та же кнопка, что «Кофейня» на странице шоурума */
+.switch{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:999px;border:1.5px solid var(--caramel);color:var(--caramel);font-weight:700;font-size:.82rem;white-space:nowrap}
+.switch:hover{background:var(--caramel);color:#fff}
+.switch svg{width:16px;height:16px}
+@media(max-width:640px){.switch span[data-i18n]{display:none}.switch{padding:9px 11px}}
 /* экран выбора «Кофейня / Шоурум» */
 .chooser{position:fixed;inset:0;z-index:150;background:radial-gradient(700px 420px at 50% 0%,#ecd6d2,transparent 70%),var(--cream);display:grid;place-items:center;padding:24px;overflow-y:auto}
 .chooser[hidden]{display:none}
@@ -245,9 +250,8 @@ footer .logo{color:var(--caramel-2)}
       <li><a href="#reviews" data-i18n="nav.reviews">Отзывы</a></li>
       <li><a href="#places" data-i18n="nav.places">Адреса</a></li>
       <li><a href="#club" data-i18n="nav.club">Club</a></li>
-      <li><a href="/shop.html" class="to-shop" data-i18n="nav.shop">Шоурум</a></li>
     </ul>
-    <div class="nav-actions"><div class="lang" aria-label="Language"></div><a id="myorder" class="myorder" href="#" hidden data-i18n="nav.myorder">Мой заказ</a><button class="cart-btn" id="cartBtn" data-i18n-aria="nav.cart"><span class="cart-ic" data-ic="shopping-cart"></span><span data-i18n="nav.cart">Корзина</span> <span id="cartCount">0</span></button></div>
+    <div class="nav-actions"><div class="lang" aria-label="Language"></div><a id="myorder" class="myorder" href="#" hidden data-i18n="nav.myorder">Мой заказ</a><a class="switch" href="/shop.html"><span data-ic="shirt"></span><span data-i18n="nav.shop">Шоурум</span></a><button class="cart-btn" id="cartBtn" data-i18n-aria="nav.cart"><span class="cart-ic" data-ic="shopping-cart"></span><span data-i18n="nav.cart">Корзина</span> <span id="cartCount">0</span></button></div>
   </div>
 </header>
 
