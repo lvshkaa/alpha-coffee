@@ -9,3 +9,5 @@ data/orders.json
 .env
 .playwright-mcp
 CLAUDE.md
+deploy
+DEPLOY.md

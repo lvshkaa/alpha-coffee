@@ -1,0 +1,44 @@
+# Боевой запуск ALPHA на своём сервере: приложение + Caddy (сам получает и продлевает HTTPS-сертификат).
+# Запуск из папки deploy:   docker compose up -d --build
+# Настройки лежат в файле .env рядом (шаблон: .env.example). Подробности: ../DEPLOY.md
+services:
+  app:
+    build:
+      context: ..
+    image: alpha-coffee:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATA_DIR: /data
+      TRUST_PROXY_HOPS: "1"          # перед приложением стоит ровно один прокси (Caddy): адрес гостя берётся из X-Forwarded-For
+    volumes:
+      - /var/lib/alpha/data:/data     # база и встроенные копии лежат на самом сервере, а не внутри контейнера
+    expose:
+      - "3000"                        # наружу порт не открыт: к приложению ходит только Caddy
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data              # здесь хранятся сертификаты: не удалять
+      - caddy-config:/config
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+volumes:
+  caddy-data:
+  caddy-config:

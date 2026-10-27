@@ -11,3 +11,6 @@ data/alpha.db-shm
 # локальное: заметки для Claude, скриншоты проверок
 CLAUDE.md
 .playwright-mcp/
+
+# настройки сервера: адрес для копий
+deploy/backup.env
