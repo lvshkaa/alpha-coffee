@@ -312,6 +312,35 @@ table.t td{padding:9px 6px;border-bottom:1px dashed var(--line);font-weight:600}
 .receipt .verbox{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--paper);border:1.5px dashed var(--caramel-2)}
 .receipt .verbox small{flex:1;min-width:180px;font-weight:600;line-height:1.4}
 .receipt .subtot{display:flex;justify-content:space-between;font-weight:700;font-size:.92rem;color:var(--muted);margin-bottom:10px}
+.suptbl td{vertical-align:middle}
+.suptbl .lvl{display:inline-block;margin-left:6px;font-size:.72rem;font-weight:800;padding:1px 8px;border-radius:999px;background:var(--cream-2);color:var(--muted)}
+.suptbl .lvl.low{background:#f6e6c8;color:#7a4f12}.suptbl .lvl.out{background:#f2dde0;color:var(--red)}
+.suptbl input{font:inherit;font-size:15px;width:84px;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.suptbl form{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.suptbl select{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.supadd{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
+.supadd label{display:grid;gap:4px;font-size:.84rem;font-weight:700}
+.supadd input{font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper)}
+.norms .nitem{padding:10px 0;border-bottom:1px solid var(--line)}
+.norms .nitem:last-child{border-bottom:none}
+.norms .nhead{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.norms .nrow{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:6px;font-size:.88rem;flex-wrap:wrap}
+.norms .nrow small{color:var(--muted);font-weight:600}
+.norms .tag{font-size:.72rem;font-weight:800;padding:1px 8px;border-radius:999px;background:var(--cream-2);color:var(--muted)}
+.norms .tag.own{background:var(--caramel);color:#fff}
+.norms form{display:grid;gap:8px;margin-top:8px;padding:12px;border-radius:12px;background:var(--cream-2)}
+.norms form .er{display:flex;gap:8px;align-items:center}
+.norms form select{flex:1;min-width:0;font:inherit;font-size:14px;padding:7px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.norms form input{width:96px;font:inherit;font-size:15px;padding:7px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper)}
+.norms form .err:empty{display:none}
+.receipt .subtot.disc{color:var(--green,#2f7a4b)}
+.receipt .clubm+.loyline,.receipt .loyline{display:block;font-weight:700;font-size:.84rem;color:var(--espresso)}
+.receipt .upsell{display:block;margin:-4px 0 10px;font-weight:700}
+.loyform{display:grid;gap:10px;max-width:520px}
+.loyform .lrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.loyform .lrow label{display:grid;gap:4px;font-size:.84rem;font-weight:700}
+.loyform input{font:inherit;font-size:15px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper)}
+.loyform .err:empty{display:none}
 .receipt .tot{display:flex;justify-content:space-between;font-family:var(--serif);font-size:1.5rem;font-weight:700;padding:12px 0}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
 .seg button{font:inherit;font-weight:800;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--cream);cursor:pointer;color:var(--espresso)}
@@ -368,6 +397,7 @@ ul.rules b{color:var(--brown)}
     <button data-view="stats" class="on"><span data-ic="clock"></span> <span data-i18n="ad.tab.stats">Аналитика</span></button>
     <button data-view="staff"><span data-ic="users"></span> <span data-i18n="ad.tab.staff">Сотрудники</span></button>
     <button data-view="locs"><span data-ic="map-pin"></span> <span data-i18n="pl.tab">Точки</span></button>
+    <button data-view="sup"><span data-ic="package"></span> <span data-i18n="sp.tab">Расходники</span></button>
     <button data-view="reviews"><span data-ic="message-circle"></span> <span data-i18n="ad.tab.reviews">Отзывы</span></button>
     <button data-view="menu"><span data-ic="coffee"></span> <span data-i18n="ad.tab.menu">Меню и цены</span></button>
     <button data-view="news"><span data-ic="megaphone"></span> <span data-i18n="ad.tab.news">Рассылки</span></button>
@@ -386,6 +416,7 @@ ul.rules b{color:var(--brown)}
     <div id="view-stats" hidden></div>
     <div id="view-staff" hidden></div>
     <div id="view-locs" hidden></div>
+    <div id="view-sup" hidden></div>
     <div id="view-reviews" hidden></div>
     <div id="view-menu" hidden></div>
     <div id="view-news" hidden></div>

@@ -16,7 +16,7 @@ const stars = n => Array.from({ length: 5 }, (_, i) => ic('star', i < n ? '' : '
 
 // ---------- вкладки ----------
 // два раздела: кофейня (аналитика, сотрудники…) и шоурум (заказы, товары, склад…; admin-shop.js)
-const COFFEE_VIEWS = ['stats', 'staff', 'locs', 'reviews', 'menu', 'news', 'sys'];
+const COFFEE_VIEWS = ['stats', 'staff', 'locs', 'sup', 'reviews', 'menu', 'news', 'sys'];
 const SHOP_VIEWS = ['sstats', 'sorders', 'sprod', 'sstock', 'ssale', 'simport'];
 const lastView = { today: 'today', coffee: 'stats', shop: 'sstats' };
 const ALL_VIEWS = ['today', ...COFFEE_VIEWS, ...SHOP_VIEWS];
@@ -42,11 +42,83 @@ async function load() {
     else if (view === 'stats') await loadStats();
     else if (view === 'staff') await loadStaff();
     else if (view === 'locs') await loadPlaces();
+    else if (view === 'sup') await loadSup();
     else if (view === 'reviews') await loadReviews();
     else if (view === 'menu') await loadMenu();
     else if (view === 'news') await loadNews();
     else await loadSys();
   } catch (e) { /* нет связи */ }
+}
+
+// ---------- расходники: остатки по точке, приход и пересчёт, порог «мало», нормы расхода на напиток ----------
+// Остаток уменьшается сам, когда бариста отмечает напиток «Готов» (по нормам ниже). Приход прибавляет, пересчёт ставит точное число.
+let supLoc = '', supEdit = null; // точка и открытая для правки норма ('itemId|variant')
+const qn = x => (x === null || x === undefined ? '—' : num(Math.round(x * 100) / 100));
+async function loadSup() {
+  const el = $('#view-sup');
+  const locs = Object.values(LOCS).filter(l => (l.status || 'open') !== 'soon');
+  if (!locs.some(l => l.id === supLoc)) supLoc = locs[0] ? locs[0].id : '';
+  const [stockR, normsR] = await Promise.all([supLoc ? A('/api/admin/supplies/stock?loc=' + encodeURIComponent(supLoc)) : null, A('/api/admin/supplies/norms')]);
+  if ((stockR && stockR.status === 401) || normsR.status === 401) return logout();
+  const items = stockR && stockR.ok ? await stockR.json() : [], N = await normsR.json();
+  const sname = id => { const s = N.supplies.find(x => x.id === id); return s ? s.name : '?'; };
+  const sunit = id => { const s = N.supplies.find(x => x.id === id); return s ? s.unit : ''; };
+  const iname = i => (ITEMS[i.id] ? tr(ITEMS[i.id], 'name') : i.name);
+  const lvlTag = x => x.level === 'ok' ? '' : `<span class="lvl ${x.level}">${t(x.level === 'out' ? 'su.out' : 'su.low')}</span>`;
+  const chips = rows => rows.length ? rows.map(r => `${esc(sname(r.supplyId))} ${qn(r.amount)} ${esc(sunit(r.supplyId))}`).join(' · ') : t('sp.n.none');
+  const editor = (key, rows) => `<form data-nform="${esc(key)}">${(rows.length ? rows : [{ supplyId: 0, amount: '' }]).map(r => `<div class="er"><select name="s"><option value="0">—</option>${N.supplies.map(s => `<option value="${s.id}" ${s.id === r.supplyId ? 'selected' : ''}>${esc(s.name)} (${esc(s.unit)})</option>`).join('')}</select><input name="a" type="number" min="0" step="0.001" inputmode="decimal" value="${r.amount}" placeholder="0"></div>`).join('')}
+      <button type="button" class="btn sec sm" data-nrow>${t('sp.n.addrow')}</button>
+      <small class="empty">${t('sp.n.edhint')}</small><p class="err" data-nerr></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm">${t('sp.n.save')}</button><button type="button" class="btn sec sm" data-ncancel>${t('pl.cancel')}</button></div></form>`;
+  const nrow = (key, label, n) => `<div class="nrow"><span>${label ? `<b>${esc(label)}</b>: ` : ''}${chips(n.rows)} <span class="tag ${n.custom ? 'own' : ''}">${t(n.custom ? 'sp.n.own' : 'sp.n.def')}</span></span>
+      <span style="display:flex;gap:6px">${supEdit === key ? '' : `<button type="button" class="btn sec sm" data-nedit="${esc(key)}">${t('sp.n.edit')}</button>`}${n.custom ? `<button type="button" class="btn sec sm" data-nreset="${esc(key)}">${t('sp.n.reset')}</button>` : ''}</span></div>
+      ${supEdit === key ? editor(key, n.rows) : ''}`;
+  el.innerHTML = `<div class="card"><div class="bar" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><h2>${t('sp.title')}</h2>
+      ${locs.length > 1 ? `<select id="supLoc">${locs.map(l => `<option value="${l.id}" ${l.id === supLoc ? 'selected' : ''}>${esc(tr(l, 'address'))}</option>`).join('')}</select>` : `<b>${esc(locs[0] ? tr(locs[0], 'address') : '')}</b>`}</div>
+      <p class="empty">${t('sp.h')}</p>
+      <div class="tw"><table class="t suptbl"><thead><tr><th>${t('sp.c.name')}</th><th>${t('sp.c.left')}</th><th>${t('sp.c.low')}</th><th>${t('sp.c.day')}</th><th>${t('sp.c.days')}</th><th>${t('sp.c.op')}</th></tr></thead><tbody>
+      ${items.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${x.qty === null ? `<small class="empty">${t('sp.noqty')}</small>` : `${qn(x.qty)} ${esc(x.unit)}`}${lvlTag(x)}</td>
+        <td><input type="number" min="0" step="any" inputmode="decimal" data-lowat="${x.id}" value="${x.lowAt ?? ''}" placeholder="—" aria-label="${esc(tp('sp.c.low'))}"></td>
+        <td>${x.perDay ? `${qn(x.perDay)} ${esc(x.unit)}` : '—'}</td><td>${x.daysLeft === null ? '—' : t('sp.days', { n: x.daysLeft })}</td>
+        <td><form data-stock="${x.id}"><select name="op"><option value="in">${t('sp.op.in')}</option><option value="count">${t('sp.op.count')}</option></select><input name="qty" type="number" min="0" step="any" inputmode="decimal" required placeholder="${esc(x.unit)}"><button class="btn sm">OK</button></form></td></tr>`).join('') || `<tr><td colspan="6" class="empty">${t('sp.noloc')}</td></tr>`}
+      </tbody></table></div><p class="err" id="supErr"></p>
+      <form class="supadd" id="supAdd"><label>${t('sp.add.name')}<input name="name" required maxlength="60" placeholder="${esc(tp('sp.add.ph'))}"></label><label>${t('sp.add.unit')}<input name="unit" required maxlength="12" placeholder="${esc(tp('sp.add.uph'))}" style="width:110px"></label><button class="btn">${t('sp.add.btn')}</button></form></div>
+    <div class="card norms" style="margin-top:16px"><h2>${t('sp.n.title')}</h2><p class="empty">${t('sp.n.h')}</p>
+      ${N.items.map(i => `<div class="nitem"><div class="nhead"><b>${esc(iname(i))}</b></div>${i.variants.map((v, vi) => nrow(i.id + '|' + vi, v.label || (i.variants.length > 1 ? '#' + (vi + 1) : ''), v)).join('')}</div>`).join('')}
+      <div class="nitem"><div class="nhead"><b>${t('sp.n.addons')}</b></div>${N.addons.map(a => a.id === 'altmilk' ? `<div class="nrow"><span><b>${t('sp.n.a.altmilk')}</b>: ${t('sp.n.altmilk')}</span></div>` : nrow('addon:' + a.id + '|-1', tp('sp.n.a.' + a.id), a)).join('')}</div></div>`;
+  const err = m => { const e = $('#supErr'); if (e) e.textContent = m; };
+  const call = async (url, method, body) => { const r = await A(url, { method, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Error'); return j; };
+  if ($('#supLoc')) $('#supLoc').onchange = e => { supLoc = e.target.value; loadSup(); };
+  el.onchange = async e => {
+    const lw = e.target.closest('[data-lowat]'); if (!lw) return;
+    try { await call('/api/admin/supplies/' + lw.dataset.lowat, 'PATCH', { lowAt: lw.value === '' ? null : +lw.value }); lw.style.borderColor = 'var(--green)'; } catch (ex) { err(ex.message); }
+  };
+  el.onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      if (f.dataset.stock) {
+        await call('/api/admin/supplies/' + f.dataset.stock + '/stock', 'POST', { locationId: supLoc, op: f.op.value, qty: +f.qty.value });
+        say(tp(f.op.value === 'in' ? 'sp.done.in' : 'sp.done.count')); return loadSup();
+      }
+      if (f.id === 'supAdd') { await call('/api/admin/supplies', 'POST', { name: f.name.value, unit: f.unit.value }); say(tp('sp.added')); return loadSup(); }
+      if (f.dataset.nform) {
+        const [itemId, v] = f.dataset.nform.split('|');
+        const rows = [...f.querySelectorAll('.er')].map(r => ({ supplyId: +r.querySelector('select').value, amount: +r.querySelector('input').value || 0 })).filter(r => r.supplyId && r.amount > 0);
+        await call('/api/admin/supplies/norms', 'PUT', { itemId, variant: +v, rows }); supEdit = null; return loadSup();
+      }
+    } catch (ex) { const ne = f.querySelector('[data-nerr]'); if (ne) ne.textContent = ex.message; else err(ex.message); }
+  };
+  el.onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.nedit) { supEdit = b.dataset.nedit; return loadSup(); }
+    if (b.dataset.ncancel !== undefined) { supEdit = null; return loadSup(); }
+    if (b.dataset.nrow !== undefined) { const f = b.closest('form'), rows = f.querySelectorAll('.er'), c = rows[rows.length - 1].cloneNode(true); c.querySelector('input').value = ''; c.querySelector('select').value = '0'; rows[rows.length - 1].after(c); return; }
+    if (b.dataset.nreset) {
+      const [itemId, v] = b.dataset.nreset.split('|');
+      try { await call('/api/admin/supplies/norms', 'DELETE', { itemId, variant: +v }); supEdit = null; loadSup(); } catch (ex) { err(ex.message); }
+    }
+  };
 }
 
 // ---------- точки кофейни: добавление новой, правка, открытие ----------
@@ -185,7 +257,9 @@ async function renderSupplies(q) {
   card.className = 'grid'; card.id = 'supCard';
   card.innerHTML = `<div class="card"><h2>${t('su.now')}</h2>${s.now.length ? `<div class="list">${s.now.map(x => `<div class="r"><span>${esc(x.name)}${qty(x)}<small style="display:block;color:var(--muted);font-weight:500">${esc(locName(x.locationId))} · ${esc(x.by)} · ${dt(x.since)}</small></span><i>${lvl(x.level)}</i></div>`).join('')}</div>` : `<p class="empty">${t('su.allok')}</p>`}</div>
     <div class="card"><h2>${t('su.often')}</h2>${s.often.length ? `<div class="list">${s.often.slice(0, 8).map(x => `<div class="r"><span>${esc(x.name)}</span><i>${[x.outs ? t('su.outs', { n: x.outs }) : '', x.lows ? t('su.lows', { n: x.lows }) : ''].filter(Boolean).join(' · ')}${x.avgWaitMin !== null ? '<br>' + wait(x.avgWaitMin) : ''}</i></div>`).join('')}</div>` : `<p class="empty">${t('su.nodata')}</p>`}
-      <p class="empty" style="margin-top:10px">${t('su.where', { n: s.total })}</p></div>`;
+      <p class="empty" style="margin-top:10px">${t('su.where', { n: s.total })}</p></div>
+    <div class="card"><h2>${t('sp.use.title')}</h2>${s.usage && s.usage.length ? `<div class="list">${s.usage.slice(0, 10).map(x => `<div class="r"><span>${esc(x.name)}<small style="display:block;color:var(--muted);font-weight:500">${t('sp.use.day', { n: qn(x.perDay), u: esc(x.unit) })}${x.daysLeft !== null ? ' · ' + t('sp.use.left', { n: x.daysLeft }) : ''}</small></span><i>${qn(x.used)} ${esc(x.unit)}</i></div>`).join('')}</div>` : `<p class="empty">${t('sp.use.none')}</p>`}
+      <p class="empty" style="margin-top:10px">${t('sp.use.h')}</p></div>`;
   $('#supCard')?.remove();
   const kp = $('#view-stats .kpis');
   if (kp) kp.after(card); else $('#view-stats').appendChild(card);

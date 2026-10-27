@@ -283,11 +283,18 @@
   let cart = [], pay = 'card', saleQ = '', lastSale = null, saleName = '', salePhone = '';
   // клуб в чеке: найденная участница, код (QR или номер) и сколько бонусов списать
   let clubM = null, clubCode = '', useBon = 0;
+  // скидки шоурума (пороги из кабинета): постоянная по сумме покупок клиентки и за крупный чек, берётся большая
+  let LOY = null;
   async function sale() {
     await loadData();
+    if (!LOY) LOY = await fetch('/api/shop/loyalty').then(r => r.json()).catch(() => null);
     const el = $('#view-ssale');
     const prods = DATA.products.filter(p => p.active && (!saleQ || p.name.toLowerCase().includes(saleQ.toLowerCase())));
-    const total = cart.reduce((s, l) => s + l.unit * l.qty, 0);
+    const gross = cart.reduce((s, l) => s + l.unit * l.qty, 0);
+    // так же считает сервер: сначала скидка, потом бонусы (до 30% суммы со скидкой), кэшбэк с того, что платят деньгами
+    const loyPct = clubM && clubM.loyal ? clubM.loyal.pct : 0, chk = LOY && LOY.check && LOY.check.pct > 0 ? LOY.check : null;
+    const chkPct = chk && gross >= chk.from ? chk.pct : 0, dPct = Math.max(loyPct, chkPct), disc = Math.floor(gross * dPct / 100);
+    const total = gross - disc;
     const maxBon = clubM && clubM.byQr ? Math.max(0, Math.min(clubM.bonus, Math.floor(total * clubM.maxBonusPercent / 100))) : 0;
     useBon = Math.max(0, Math.min(useBon, maxBon));
     const toPay = total - useBon, cb = clubM ? Math.floor(toPay * clubM.cashbackPercent / 100) : 0;
@@ -301,23 +308,35 @@
           ${clubM ? `<div class="clubm"><div><b>${esc(clubM.name || t('sa.club.noname'))}</b> <span>${esc(clubM.phone)}</span>
               <small>${t('sa.club.bal', { n: clubM.bonus })}${clubM.cardAt ? ' · ' + t('sa.club.since', { d: new Date(clubM.cardAt).toLocaleDateString() }) : ''} · ${clubM.byQr ? t('ct.byqr') : t('ct.byphone')}${clubM.verified ? ' · ' + t('cv.short') : ''}</small></div>
               <button type="button" class="btn sec" data-clubx>${t('sa.club.remove')}</button></div>
+            ${clubM.loyal ? `<small class="loyline">${t(clubM.loyal.pct ? 'ld.spent' : 'ld.spent0', { s: fmt(clubM.loyal.spent), p: clubM.loyal.pct })}${clubM.loyal.next ? ' · ' + t('ld.next', { p: clubM.loyal.next.pct, s: fmt(clubM.loyal.next.left) }) : ''}</small>` : ''}
             ${clubM.byQr ? (maxBon > 0 ? `<label class="usebon">${t('sa.club.use', { n: maxBon })}<input type="number" id="useBon" min="0" max="${maxBon}" value="${useBon || ''}" placeholder="0"><button type="button" class="btn sec" data-bonmax>${t('sa.club.max')}</button></label>` : `<small class="empty">${t(cart.length ? 'sa.club.nobon' : 'sa.club.addfirst')}</small>`)
               : `<small class="empty">${t('sa.club.phoneonly')}</small>`}
             ${clubM.byQr && !clubM.verified ? `<div class="verbox"><small>${t('cv.hint')}</small><button type="button" class="btn sec sm" data-clubverify>${t('cv.btn')}</button></div>` : ''}`
           : `<div class="clubfind"><input id="clubCode" value="${esc(clubCode)}" placeholder="${esc(tp('ct.ph'))}" autocomplete="off"><button type="button" class="btn sec" data-clubfind>${t('ct.find')}</button></div>
             <small class="empty">${t('sa.club.hint', { p: cfg.shopCashbackPercent ?? 3, m: cfg.shopMaxBonusPercent ?? 30 })}</small>`}
           <p class="err" id="clubErr"></p></div>
-        <div class="tot"><span>${t('cart.total')}</span><span>${fmt(total)}</span></div>
+        <div class="tot"><span>${t('cart.total')}</span><span>${fmt(gross)}</span></div>
+        ${disc ? `<div class="subtot disc"><span>${t('ld.line', { p: dPct })} · ${dPct === loyPct ? t('ld.loyal') : t('ld.check', { s: fmt(chk.from) })}</span><span>−${fmt(disc)}</span></div>${useBon ? '' : `<div class="tot"><span>${t('sa.club.topay')}</span><span>${fmt(total)}</span></div>`}` : ''}
+        ${chk && gross > 0 && gross < chk.from && chk.pct > loyPct ? `<small class="empty upsell">${t('ld.upsell', { s: fmt(chk.from - gross), p: chk.pct })}</small>` : ''}
         ${useBon ? `<div class="subtot"><span>${t('sa.club.minus')}</span><span>−${fmt(useBon)}</span></div><div class="tot"><span>${t('sa.club.topay')}</span><span>${fmt(toPay)}</span></div>` : ''}
         ${cb ? `<div class="subtot"><span>${t('sa.club.cb')}</span><span>+${cb}</span></div>` : ''}
         <div class="seg">${['card', 'kaspi', 'cash'].map(p => `<button type="button" data-pay="${p}" class="${pay === p ? 'on' : ''}">${t('sa.pay.' + p)}</button>`).join('')}</div>
         <div class="fgrid" style="grid-template-columns:1fr 1fr"><label>${t('cart.name')}<input id="saleName" maxlength="60" value="${esc(saleName)}" placeholder="${esc(tp('sa.sale.opt'))}"></label><label>${t('cart.phone')}<input id="salePhone" type="tel" value="${esc(salePhone)}" placeholder="${esc(tp('sa.sale.opt'))}"></label></div>
         <p class="err" id="saleErr"></p>
         <button class="btn" id="saleGo" style="width:100%;justify-content:center;margin-top:6px" ${cart.length ? '' : 'disabled'}>${ic('check')} ${t('sa.sale.go', { sum: fmt(toPay) })}</button>
-        ${lastSale ? `<p class="okmsg" style="margin-top:10px">${t('sa.sale.done', { sum: fmt(lastSale.toPay ?? lastSale.total) })}${lastSale.bonus !== null && lastSale.bonus !== undefined ? ' ' + t('sa.club.done', { b: lastSale.bonusUsed, cb: lastSale.cashback, left: lastSale.bonus }) : ''}</p>` : ''}
+        ${lastSale ? `<p class="okmsg" style="margin-top:10px">${t('sa.sale.done', { sum: fmt(lastSale.toPay ?? lastSale.total) })}${lastSale.discount ? ' ' + t('ld.done', { p: lastSale.discountPct, s: fmt(lastSale.discount) }) : ''}${lastSale.bonus !== null && lastSale.bonus !== undefined ? ' ' + t('sa.club.done', { b: lastSale.bonusUsed, cb: lastSale.cashback, left: lastSale.bonus }) : ''}</p>` : ''}
         <p class="empty" style="margin-top:10px">${t('sa.sale.hint')}</p></div></div>
-      <div class="card" style="margin-top:16px" id="recentCard"><h2>${t('rt.title')}</h2><p class="empty">${t(SELLER ? 'rt.hint.seller' : 'rt.hint')}</p><div id="recentList"><p class="empty">…</p></div></div>`;
+      <div class="card" style="margin-top:16px" id="recentCard"><h2>${t('rt.title')}</h2><p class="empty">${t(SELLER ? 'rt.hint.seller' : 'rt.hint')}</p><div id="recentList"><p class="empty">…</p></div></div>
+      ${SELLER || !LOY ? '' : loyCard()}`;
     loadRecent();
+    if ($('#loyForm')) $('#loyForm').onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target, rows = [...f.querySelectorAll('[data-tier]')].map(r => ({ from: +r.querySelector('[name=from]').value || 0, pct: +r.querySelector('[name=pct]').value || 0 }));
+      try {
+        LOY = { ...LOY, ...(await post(API + '/loyalty', { tiers: rows.filter(r => r.from > 0 && r.pct > 0), check: { from: +f.cfrom.value || 0, pct: +f.cpct.value || 0 } }, 'PUT')) };
+        say(tp('ld.saved')); sale();
+      } catch (ex) { $('#loyErr').textContent = ex.message; }
+    };
     async function loadRecent() {
       let list = [];
       try { list = await J(API + '/sales/recent' + (SELLER ? '' : '?days=30')); } catch { return; }
@@ -391,6 +410,17 @@
       const qn = e.target.closest('[data-qty]'); if (qn) { const l = cart[+qn.dataset.qty]; l.qty = Math.max(1, Math.min(l.stock, +qn.value || 1)); return sale(); }
       const un = e.target.closest('[data-unit]'); if (un) { const l = cart[+un.dataset.unit]; l.unit = Math.max(0, Math.min(l.price, Math.round(+un.value || 0))); return sale(); }
     };
+  }
+
+  function loyCard() {
+    const tiers = [...LOY.tiers]; while (tiers.length < 3) tiers.push({ from: '', pct: '' });
+    return `<div class="card" style="margin-top:16px"><h2>${t('ld.t')}</h2><p class="empty">${t('ld.h')}</p>
+      <form id="loyForm" class="loyform"><b>${t('ld.tiers')}</b>
+        ${tiers.map((x, i) => `<div class="lrow" data-tier="${i}"><label>${t('ld.from')}<input name="from" type="number" min="0" step="1000" inputmode="numeric" value="${x.from}" placeholder="${[300000, 600000, 1000000][i] || ''}"></label><label>${t('ld.pct')}<input name="pct" type="number" min="0" max="50" inputmode="numeric" value="${x.pct}" placeholder="${[5, 10, 15][i] || ''}"></label></div>`).join('')}
+        <b>${t('ld.chk')}</b>
+        <div class="lrow"><label>${t('ld.from')}<input name="cfrom" type="number" min="0" step="1000" inputmode="numeric" value="${LOY.check.from}"></label><label>${t('ld.pct')}<input name="cpct" type="number" min="0" max="50" inputmode="numeric" value="${LOY.check.pct}"></label></div>
+        <small class="empty">${t('ld.how')}</small>
+        <p class="err" id="loyErr"></p><button class="btn">${t('ld.save')}</button></form></div>`;
   }
 
   // ================= импорт и выгрузка =================
@@ -531,7 +561,8 @@
         <div class="card"><h2>${t('sx.cats')}</h2>${s.categories.length ? `<div class="list">${s.categories.map(c => `<div class="r"><span>${esc(c.name)}</span><i>${t('sx.pcs', { n: c.qty })} · ${fmt(c.revenue)}</i></div>`).join('')}</div>` : `<p class="empty">${t('sx.nosales')}</p>`}
           ${s.sizes.length ? `<h2 style="margin-top:18px">${t('sx.sizes')}</h2><div class="list">${s.sizes.map(x => `<div><div class="r"><span>${esc(x.size)}</span><i>${t('sx.pcs', { n: x.qty })}</i></div><div class="meter"><div style="width:${x.qty / sizeMax * 100}%"></div></div></div>`).join('')}</div>` : ''}</div>
         <div class="card"><h2>${t('sx.pay')}</h2>${Object.keys(s.pay).length ? `<div class="list">${Object.entries(s.pay).sort((a, b) => b[1].sum - a[1].sum).map(([k, p]) => `<div><div class="r"><span>${t('sx.pay.' + k)}</span><i>${p.n} · ${fmt(p.sum)} · ${Math.round(p.sum / payTotal * 100)}%</i></div><div class="meter"><div style="width:${p.sum / payTotal * 100}%"></div></div></div>`).join('')}</div>` : `<p class="empty">${t('sx.nosales')}</p>`}
-          ${s.club && s.club.orders ? `<p class="empty" style="margin-top:10px">${t('sx.club', { n: s.club.orders, s: fmt(s.club.spent), c: s.club.cashback })}</p>` : ''}</div>
+          ${s.club && s.club.orders ? `<p class="empty" style="margin-top:10px">${t('sx.club', { n: s.club.orders, s: fmt(s.club.spent), c: s.club.cashback })}</p>` : ''}
+          ${s.discounts && s.discounts.sum ? `<p class="empty" style="margin-top:6px">${t('ld.stat')}: ${s.discounts.n} · ${fmt(s.discounts.sum)}</p>` : ''}</div>
         <div class="card"><h2>${t('sx.channel')}</h2><div class="list">${['online', 'store'].map(k => `<div><div class="r"><span>${t('sx.ch.' + k)}</span><i>${s.channel[k].n} · ${fmt(s.channel[k].sum)}</i></div><div class="meter"><div style="width:${s.channel[k].sum / chTotal * 100}%"></div></div></div>`).join('')}</div></div>
         <div class="card"><h2>${t('sx.low')}</h2>${s.low.length ? `<div class="list">${s.low.map(x => `<div class="r"><span>${esc(x.name)}<small style="display:block;color:var(--muted);font-weight:500">${esc(vname(x))}</small></span><i><b style="color:var(--red)">${t('sx.left', { n: x.stock })}</b><br>${t('sx.sold30', { n: x.sold30 })}</i></div>`).join('')}</div>` : `<p class="empty">${t('sx.nolow')}</p>`}</div>
         <div class="card"><h2>${t('sx.dead')}</h2>${s.dead.length ? `<div class="list">${s.dead.map(x => `<div class="r"><span>${esc(x.name)}<small style="display:block;color:var(--muted);font-weight:500">${x.lastSale ? t('sx.lastsale', { n: x.days }) : t('sx.never', { n: x.days })}</small></span><i>${t('sx.pcs', { n: x.units })} · ${fmt(x.value)}</i></div>`).join('')}</div><p class="empty" style="margin-top:8px">${t('sx.dead.hint')}</p>` : `<p class="empty">${t('sx.nodead')}</p>`}</div>

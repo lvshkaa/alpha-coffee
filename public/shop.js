@@ -12,7 +12,14 @@ const store = {
 let CAT = { categories: [], products: [] }, CONFIG = { onlinePayment: false };
 // участница клуба на этом устройстве: бонусы онлайн можно тратить, если карта подтверждена на кассе
 let ME = null;
-const bonusMax = () => ME && ME.canSpendOnline && ME.customer ? Math.max(0, Math.min(ME.customer.bonus, Math.floor(total() * ((CONFIG.club && CONFIG.club.shopMaxBonusPercent) ?? 30) / 100))) : 0;
+// скидки (как на сервере): за крупный чек всем, постоянная только с картой, подтверждённой на кассе; берётся большая
+let LOY = null;
+const loyPct = () => (LOY && LOY.me && LOY.me.verified ? LOY.me.pct : 0);
+const chkPct = () => (LOY && LOY.check && LOY.check.pct > 0 && total() >= LOY.check.from ? LOY.check.pct : 0);
+const discPct = () => Math.max(loyPct(), chkPct());
+const discAmt = () => Math.floor(total() * discPct() / 100);
+const net = () => total() - discAmt();
+const bonusMax = () => ME && ME.canSpendOnline && ME.customer ? Math.max(0, Math.min(ME.customer.bonus, Math.floor(net() * ((CONFIG.club && CONFIG.club.shopMaxBonusPercent) ?? 30) / 100))) : 0;
 const bonusNow = () => (form.useBonus && form.payment !== 'reserve' ? bonusMax() : 0);
 let current = 'all';
 let cart = store.get('sh_cart', []);       // [{variantId, productId, qty, name, size, color, hex, price, photo, icon}]
@@ -222,10 +229,13 @@ function renderCart() {
         <div class="qty"><button type="button" data-i="${i}" data-d="-1">−</button><b>${l.qty}</b><button type="button" data-i="${i}" data-d="1">+</button></div></div>
     </div>`).join('') + `
     <div class="total"><span>${t('cart.total')}</span><span>${fmt(total())}</span></div>
+    ${discAmt() ? `<div class="total sub disc"><span>${t('ld.line', { p: discPct() })} · ${discPct() === loyPct() ? t('ld.loyalYou') : t('ld.check', { s: fmt(LOY.check.from) })}</span><span>−${fmt(discAmt())}</span></div>${bonusNow() ? '' : `<div class="total"><span>${t('shb.topay')}</span><span>${fmt(net())}</span></div>`}` : ''}
+    ${LOY && LOY.check && LOY.check.pct > loyPct() && total() < LOY.check.from ? `<div class="clubnote">${t('ld.upsellG', { s: fmt(LOY.check.from - total()), p: LOY.check.pct })}</div>` : ''}
+    ${LOY && LOY.me && !LOY.me.verified && LOY.me.pct > 0 ? `<div class="clubnote">${t('ld.verify', { p: LOY.me.pct })}</div>` : ''}
     ${bonusMax() > 0 && form.payment !== 'reserve' ? `<label class="bonusrow"><input type="checkbox" id="useBonus" ${form.useBonus ? 'checked' : ''}><span>${t('shb.use', { n: bonusMax(), p: (CONFIG.club && CONFIG.club.shopMaxBonusPercent) ?? 30 })}</span></label>` : ''}
-    ${bonusNow() ? `<div class="total sub"><span>${t('shb.minus')}</span><span>−${fmt(bonusNow())}</span></div><div class="total"><span>${t('shb.topay')}</span><span>${fmt(total() - bonusNow())}</span></div>` : ''}
+    ${bonusNow() ? `<div class="total sub"><span>${t('shb.minus')}</span><span>−${fmt(bonusNow())}</span></div><div class="total"><span>${t('shb.topay')}</span><span>${fmt(net() - bonusNow())}</span></div>` : ''}
     ${ME && ME.customer && !ME.canSpendOnline && ME.customer.bonus > 0 ? `<div class="clubnote">${t('shb.verify', { n: ME.customer.bonus })}</div>` : ''}
-    <div class="clubnote">${t('sh.club', { n: Math.floor((total() - bonusNow()) * ((CONFIG.club && CONFIG.club.shopCashbackPercent) ?? 3) / 100), p: (CONFIG.club && CONFIG.club.shopCashbackPercent) ?? 3 })} <a href="/?stay=1#club">${t('sh.clubjoin')}</a></div>
+    <div class="clubnote">${t('sh.club', { n: Math.floor((net() - bonusNow()) * ((CONFIG.club && CONFIG.club.shopCashbackPercent) ?? 3) / 100), p: (CONFIG.club && CONFIG.club.shopCashbackPercent) ?? 3 })} <a href="/?stay=1#club">${t('sh.clubjoin')}</a></div>
     <form class="form" id="orderForm" novalidate>
       <label>${t('cart.name')}<input name="name" autocomplete="name" maxlength="60" value="${esc(form.name)}" required></label>
       <label>${t('cart.phone')}<input name="phone" type="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" value="${esc(form.phone)}" required></label>
@@ -242,7 +252,7 @@ function renderCart() {
       </div>
       <label class="consent"><input type="checkbox" name="agree" ${form.agree ? 'checked' : ''}><span>${t('sh.consent')}</span></label>
       <div class="err" id="err"></div>
-      <button class="btn" id="submit" type="submit">${t('cart.submit', { sum: fmt(total() - bonusNow()) })}</button>
+      <button class="btn" id="submit" type="submit">${t('cart.submit', { sum: fmt(net() - bonusNow()) })}</button>
       <p class="note">${t('sh.reserve')}</p>
     </form>`;
 }
@@ -292,7 +302,7 @@ function refreshStock() {
 
 (async function init() {
   saveCart();
-  try { [CAT, CONFIG, ME] = await Promise.all([DS.api('/api/shop/catalog'), DS.api('/api/config').catch(() => CONFIG), DS.api('/api/me').catch(() => null)]); }
+  try { [CAT, CONFIG, ME] = await Promise.all([DS.api('/api/shop/catalog'), DS.api('/api/config').catch(() => CONFIG), DS.api('/api/me').catch(() => null)]); LOY = await DS.api('/api/shop/loyalty').catch(() => null); }
   catch (e) { $('#grid').innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
   const h = location.hash;
   if (h.startsWith('#cat=') && CAT.categories.some(c => c.id === h.slice(5))) current = h.slice(5);

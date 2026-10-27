@@ -47,7 +47,9 @@ describe('заказ в шоуруме', () => {
     const r = await S.call('POST', '/api/shop/orders', body([{ variantId: variant.id, qty: 2, price: 1 }]));
     assert.equal(r.status, 201);
     const o = (await S.call('GET', '/api/shop/orders/' + r.json.token)).json;
-    assert.equal(o.total, product.price * 2);
+    const gross = product.price * 2, pct = gross >= 100000 ? 5 : 0; // от 100 000 ₸ скидка 5% за чек
+    assert.equal(o.total, gross - Math.floor(gross * pct / 100));
+    assert.equal(o.discountPct, pct);
     assert.equal(o.status, 'new');
     assert.equal(await stockOf(product.id, variant.id), variant.stock - 2);
   });

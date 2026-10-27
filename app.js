@@ -240,7 +240,7 @@ const baseUrl = req => {
 // шоурум одежды: каталог, склад, заказы (lib/shop.js)
 const shop = require('./lib/shop').createShop({ db, tx, P, provider, clean, dayStart, baseUrl, langOf, readBody, limits, clientIp, legalVersion: company.legalVersion, dataDir: DATA, audit, tzH: TZ_OFFSET_H });
 // расходники кофейни: стоп-лист «что заканчивается» (lib/supplies.js)
-const supplies = require('./lib/supplies').createSupplies({ db, P, clean, locById });
+const supplies = require('./lib/supplies').createSupplies({ db, P, clean, locById, menu: () => MENU.items, audit });
 
 function audit(actor, action, detail, req) {
   try { P('INSERT INTO audit (at, actor, action, detail, ip) VALUES (?,?,?,?,?)').run(Date.now(), actor, action, String(detail || '').slice(0, 500), req ? clientIp(req) : ''); } catch { /* журнал не должен ломать работу */ }
@@ -309,6 +309,8 @@ function setStatus(token, status, staffId) {
       P('UPDATE orders SET cashback_done = 1 WHERE token = ?').run(token);
     }
     P('UPDATE orders SET status = ? WHERE token = ?').run(status, token);
+    // напиток готов (или сразу выдан): списываем расходники по нормам — один раз на заказ
+    if ((status === 'ready' || status === 'done') && !o.supplies_done) supplies.consume(o);
     if (staffId) {
       const now = Date.now();
       if (status === 'preparing') P('UPDATE orders SET accepted_by = COALESCE(accepted_by, ?), accepted_at = COALESCE(accepted_at, ?) WHERE token = ?').run(staffId, now, token);
