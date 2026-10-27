@@ -63,6 +63,7 @@ const ERR = {
   codeSent: ['Код уже отправлен. Повторить можно через минуту.', 'Код жіберілді. Бір минуттан кейін қайталауға болады.', 'The code was already sent. You can resend it in a minute.'],
   smsFail: ['Не удалось отправить SMS. Попробуйте позже.', 'SMS жіберілмеді. Кейінірек қайталаңыз.', 'Could not send the SMS. Please try later.'],
   codeExpired: ['Код истёк. Запросите новый.', 'Кодтың мерзімі өтті. Жаңасын сұраңыз.', 'The code has expired. Request a new one.'],
+  bonusLimit: ['Сегодня по карте уже было 3 списания бонусов. Оформите заказ без бонусов или попробуйте завтра.', 'Бүгін карта бойынша бонус 3 рет жұмсалды. Тапсырысты бонуссыз беріңіз немесе ертең қайталаңыз.', 'Bonuses have already been used 3 times on this card today. Order without bonuses or try tomorrow.'],
   smsOff: ['Вход по SMS отключён: введите номер в разделе «Клуб» и получите карту с QR.', 'SMS арқылы кіру өшірулі: «Клуб» бөлімінде нөміріңізді енгізіп, QR бар карта алыңыз.', 'SMS sign-in is off: enter your number in the Club section to get a QR card.'],
   tooManyAttempts: ['Слишком много попыток. Запросите новый код.', 'Әрекет тым көп. Жаңа код сұраңыз.', 'Too many attempts. Request a new code.'],
   wrongCode: ['Неверный код', 'Код дұрыс емес', 'Wrong code'],
@@ -488,7 +489,8 @@ if (ALLOW_DEMO && process.env.DEMO_AUTOSEED === '1' && !demo.present() && P('SEL
   try { const c = demo.seed(); console.log('Демо-данные заполнены:', JSON.stringify(c)); } catch (e) { console.error('Демо-данные не созданы:', e.message); }
 }
 // общий клуб: бонусы за одежду и списание в шоуруме (проценты для одежды свои, см. data/club.json)
-shop.setClub({ lookup: clubcard.lookup, byPhone: clubcard.byPhone, view: clubcard.view, spendCheck: clubcard.spendCheck, adjustBonus,
+shop.setClub({ lookup: clubcard.lookup, byPhone: clubcard.byPhone, view: clubcard.view, spendCheck: clubcard.spendCheck, verify: clubcard.verify, adjustBonus,
+  sessionCustomer: currentCustomer, canSpendOnline: clubcard.canSpendOnline,
   cashbackPercent: club.shopCashbackPercent ?? club.cashbackPercent, maxBonusPercent: club.shopMaxBonusPercent ?? club.maxBonusPercent });
 
 const addonPrice = (a, member) => (member && club.freeSyrup && a.id === club.syrupAddonId ? 0 : a.price);
@@ -522,7 +524,7 @@ function priceOrder(body, customer, lang) {
     lines.push({ id: item.id, v: (l.v | 0), name: item.name, variant: variant.label, qty, addons: ads.map(a => a.name), addonIds: ads.map(a => a.id), unit });
   }
   let bonusUsed = 0;
-  if (member && body.useBonus && customer.session_kind !== 'card') {
+  if (member && body.useBonus && clubcard.canSpendOnline(customer)) {
     bonusUsed = Math.max(0, Math.min(customer.bonus, Math.floor(total * club.maxBonusPercent / 100)));
   }
   const payable = total - bonusUsed;
@@ -738,7 +740,7 @@ async function api(req, res, url) {
       .map(r => ({ token: r.token, ...publicOrder(r) }));
     const history = P('SELECT delta, reason, created_at FROM bonus_tx WHERE customer_id = ? ORDER BY id DESC LIMIT 20').all(c.id);
     return send(200, { customer: { name: c.name, phone: c.phone, bonus: c.bonus }, orders, history,
-      card: c.session_kind === 'card' && c.card_token ? clubcard.PREFIX + c.card_token : null, canSpendOnline: c.session_kind !== 'card' });
+      card: c.session_kind === 'card' && c.card_token ? clubcard.PREFIX + c.card_token : null, canSpendOnline: clubcard.canSpendOnline(c), cardVerified: !!c.card_verified_at });
   }
 
   // ---- удаление аккаунта и персональных данных ----
@@ -816,6 +818,9 @@ async function api(req, res, url) {
       tx(db, () => {
         const number = P('SELECT COUNT(*) n FROM orders WHERE location_id = ? AND created_at >= ?').get(order.locationId, dayStart(now)).n + 1;
         if (order.bonusUsed > 0) {
+          // тот же лимит, что на кассе: не больше 3 списаний по карте за сутки
+          const why = clubcard.spendCheck(customer.id);
+          if (why) throw new Error(E(req, 'bonusLimit'));
           const bal = P('SELECT bonus FROM customers WHERE id = ?').get(customer.id).bonus;
           if (bal < order.bonusUsed) throw new Error(E(req, 'noBonus'));
           adjustBonus(customer.id, -order.bonusUsed, 'order', token);

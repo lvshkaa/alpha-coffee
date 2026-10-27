@@ -195,7 +195,7 @@ window.LEGAL = {
         ['Что такое клуб', [
           'Alpha Club — программа лояльности {company} (далее — «Организатор»). Участие бесплатное и добровольное.']],
         ['Вступление', [
-          'Карта клуба выдаётся по номеру телефона, без SMS. Бонусы начисляются на номер; списываются только на кассе по QR с телефона участника, не больше половины чека. Карту на номер выдают один раз; при смене телефона её перевыпускает менеджер на кассе, бонусы сохраняются. Получая карту, вы принимаете настоящие Правила и Политику конфиденциальности.']],
+          'Карта клуба выдаётся по номеру телефона, без SMS. Бонусы начисляются на номер. Тратить их можно на кассе по QR с телефона участника, а после того как кассир один раз подтвердит карту, и в онлайн-заказах. Бонусами можно оплатить не больше половины чека в кофейне и 30% в шоуруме, не больше трёх раз в сутки. Карту на номер выдают один раз; при смене телефона её перевыпускает менеджер на кассе, бонусы сохраняются. Получая карту, вы принимаете настоящие Правила и Политику конфиденциальности.']],
         ['Начисление бонусов', [
           'С суммы заказа, оплаченной деньгами (после вычета бонусов), {p}% возвращается бонусами. Бонусы начисляются после выдачи заказа. 1 бонус = 1 ₸. За отменённые заказы бонусы не начисляются.']],
         ['Списание бонусов', [
@@ -220,7 +220,7 @@ window.LEGAL = {
         ['Клуб деген не', [
           'Alpha Club — {company} (бұдан әрі — «Ұйымдастырушы») адалдық бағдарламасы. Қатысу тегін әрі ерікті.']],
         ['Қосылу', [
-          'Клуб картасы SMS-сіз, телефон нөмірі бойынша беріледі. Бонустар нөмірге есептеледі; тек кассада мүшенің телефонындағы QR арқылы, чектің жартысынан аспайтын мөлшерде шығарылады. Нөмірге карта бір рет беріледі; телефонды ауыстырғанда оны кассада менеджер қайта шығарады, бонустар сақталады. Картаны ала отырып, сіз осы Ережелермен және Құпиялылық саясатымен келісесіз.']],
+          'Клуб картасы SMS-сіз, телефон нөмірі бойынша беріледі. Бонустар нөмірге есептеледі. Оларды кассада мүшенің телефонындағы QR арқылы, ал кассир картаны бір рет растағаннан кейін онлайн-тапсырыстарда да жұмсауға болады. Бонуспен кофеханада чектің жартысынан, шоурумда 30%-нан аспайтын мөлшерде, тәулігіне үш реттен көп емес төлеуге болады. Нөмірге карта бір рет беріледі; телефонды ауыстырғанда оны кассада менеджер қайта шығарады, бонустар сақталады. Картаны ала отырып, сіз осы Ережелермен және Құпиялылық саясатымен келісесіз.']],
         ['Бонустарды есептеу', [
           'Ақшамен төленген тапсырыс сомасынан (бонустарды шегергеннен кейін) {p}% бонус болып қайтарылады. Бонустар тапсырыс берілгеннен кейін есептеледі. 1 бонус = 1 ₸. Бас тартылған тапсырыстар үшін бонус есептелмейді.']],
         ['Бонустарды жұмсау', [
@@ -245,7 +245,7 @@ window.LEGAL = {
         ['What the club is', [
           'Alpha Club is the loyalty program of {company} (the “Operator”). Participation is free and voluntary.']],
         ['Joining', [
-          'The club card is issued by phone number, without SMS. Bonuses are credited to the number and redeemed only at the counter via the QR on the member’s phone, up to half the bill. A card is issued to a number once; if you change phones, a manager reissues it at the counter and your bonuses are kept. By getting the card you accept these Rules and the Privacy Policy.']],
+          'The club card is issued by phone number, without SMS. Bonuses are credited to the number. They can be spent at the counter via the QR on the member’s phone and, once a cashier has confirmed the card in person, in online orders too. Bonuses can cover up to half the bill in the coffee shop and 30% in the showroom, no more than three times a day. A card is issued to a number once; if you change phones, a manager reissues it at the counter and your bonuses are kept. By getting the card you accept these Rules and the Privacy Policy.']],
         ['Earning bonuses', [
           '{p}% of the part of an order paid in money (after bonuses are deducted) is returned as bonuses. Bonuses are credited after the order is handed over. 1 bonus = 1 ₸. No bonuses are credited for cancelled orders.']],
         ['Spending bonuses', [

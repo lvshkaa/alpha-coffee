@@ -10,6 +10,10 @@ const store = {
 };
 
 let CAT = { categories: [], products: [] }, CONFIG = { onlinePayment: false };
+// участница клуба на этом устройстве: бонусы онлайн можно тратить, если карта подтверждена на кассе
+let ME = null;
+const bonusMax = () => ME && ME.canSpendOnline && ME.customer ? Math.max(0, Math.min(ME.customer.bonus, Math.floor(total() * ((CONFIG.club && CONFIG.club.shopMaxBonusPercent) ?? 30) / 100))) : 0;
+const bonusNow = () => (form.useBonus && form.payment !== 'reserve' ? bonusMax() : 0);
 let current = 'all';
 let cart = store.get('sh_cart', []);       // [{variantId, productId, qty, name, size, color, hex, price, photo, icon}]
 let form = store.get('sh_form', { name: '', phone: '', delivery: 'pickup', address: '', comment: '', payment: 'online', agree: false });
@@ -218,7 +222,10 @@ function renderCart() {
         <div class="qty"><button type="button" data-i="${i}" data-d="-1">−</button><b>${l.qty}</b><button type="button" data-i="${i}" data-d="1">+</button></div></div>
     </div>`).join('') + `
     <div class="total"><span>${t('cart.total')}</span><span>${fmt(total())}</span></div>
-    <div class="clubnote">${t('sh.club', { n: Math.floor(total() * ((CONFIG.club && CONFIG.club.shopCashbackPercent) ?? 3) / 100), p: (CONFIG.club && CONFIG.club.shopCashbackPercent) ?? 3 })} <a href="/?stay=1#club">${t('sh.clubjoin')}</a></div>
+    ${bonusMax() > 0 && form.payment !== 'reserve' ? `<label class="bonusrow"><input type="checkbox" id="useBonus" ${form.useBonus ? 'checked' : ''}><span>${t('shb.use', { n: bonusMax(), p: (CONFIG.club && CONFIG.club.shopMaxBonusPercent) ?? 30 })}</span></label>` : ''}
+    ${bonusNow() ? `<div class="total sub"><span>${t('shb.minus')}</span><span>−${fmt(bonusNow())}</span></div><div class="total"><span>${t('shb.topay')}</span><span>${fmt(total() - bonusNow())}</span></div>` : ''}
+    ${ME && ME.customer && !ME.canSpendOnline && ME.customer.bonus > 0 ? `<div class="clubnote">${t('shb.verify', { n: ME.customer.bonus })}</div>` : ''}
+    <div class="clubnote">${t('sh.club', { n: Math.floor((total() - bonusNow()) * ((CONFIG.club && CONFIG.club.shopCashbackPercent) ?? 3) / 100), p: (CONFIG.club && CONFIG.club.shopCashbackPercent) ?? 3 })} <a href="/?stay=1#club">${t('sh.clubjoin')}</a></div>
     <form class="form" id="orderForm" novalidate>
       <label>${t('cart.name')}<input name="name" autocomplete="name" maxlength="60" value="${esc(form.name)}" required></label>
       <label>${t('cart.phone')}<input name="phone" type="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" value="${esc(form.phone)}" required></label>
@@ -235,7 +242,7 @@ function renderCart() {
       </div>
       <label class="consent"><input type="checkbox" name="agree" ${form.agree ? 'checked' : ''}><span>${t('sh.consent')}</span></label>
       <div class="err" id="err"></div>
-      <button class="btn" id="submit" type="submit">${t('cart.submit', { sum: fmt(total()) })}</button>
+      <button class="btn" id="submit" type="submit">${t('cart.submit', { sum: fmt(total() - bonusNow()) })}</button>
       <p class="note">${t('sh.reserve')}</p>
     </form>`;
 }
@@ -247,8 +254,9 @@ $('#cartBody').onclick = e => {
   saveCart(); renderCart();
 };
 $('#cartBody').oninput = $('#cartBody').onchange = e => {
+  if (e.target.id === 'useBonus') { form.useBonus = e.target.checked; store.set('sh_form', form); renderCart(); return; }
   const f = e.target.form; if (!f) return;
-  form = { name: f.name.value, phone: f.phone.value, delivery: f.delivery.value, address: f.address.value, comment: f.comment.value, payment: f.payment ? f.payment.value : 'cash', agree: f.agree.checked };
+  form = { name: f.name.value, phone: f.phone.value, delivery: f.delivery.value, address: f.address.value, comment: f.comment.value, payment: f.payment ? f.payment.value : 'cash', agree: f.agree.checked, useBonus: !!form.useBonus };
   if (form.delivery === 'delivery' && form.payment === 'reserve') form.payment = 'cash';
   store.set('sh_form', form);
   if (e.target.name === 'delivery' || e.target.name === 'payment') { renderCart(); return; }
@@ -260,7 +268,7 @@ $('#cartBody').onsubmit = async e => {
   if (!form.agree) return (err.textContent = tp('sh.needConsent'));
   btn.disabled = true; btn.textContent = tp('cart.sending'); err.textContent = '';
   try {
-    const r = await DS.api('/api/shop/orders', { ...form, consent: true, items: cart.map(l => ({ variantId: l.variantId, qty: l.qty })) });
+    const r = await DS.api('/api/shop/orders', { ...form, useBonus: bonusNow() > 0, consent: true, items: cart.map(l => ({ variantId: l.variantId, qty: l.qty })) });
     const mine = store.get('sh_orders', []); mine.unshift({ token: r.token, at: Date.now() }); store.set('sh_orders', mine.slice(0, 10));
     cart = []; saveCart();
     location.href = r.payUrl || '/shop-order.html?t=' + r.token;
@@ -284,7 +292,7 @@ function refreshStock() {
 
 (async function init() {
   saveCart();
-  try { [CAT, CONFIG] = await Promise.all([DS.api('/api/shop/catalog'), DS.api('/api/config').catch(() => CONFIG)]); }
+  try { [CAT, CONFIG, ME] = await Promise.all([DS.api('/api/shop/catalog'), DS.api('/api/config').catch(() => CONFIG), DS.api('/api/me').catch(() => null)]); }
   catch (e) { $('#grid').innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
   const h = location.hash;
   if (h.startsWith('#cat=') && CAT.categories.some(c => c.id === h.slice(5))) current = h.slice(5);

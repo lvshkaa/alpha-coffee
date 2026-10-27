@@ -215,7 +215,8 @@ function cardBlock() {
   return `<div class="ccard"><div class="ccard-top"><span class="ccard-logo">${ic('alpha')}LPHA <small>Club</small></span><b>${fmtB(ME.customer.bonus)} <small>${t('cl.bonuses')}</small></b></div>
     <button type="button" class="ccard-qr" id="cardBig" aria-label="${esc(tp('cl.cardbig'))}">${window.qrSvg ? qrSvg(ME.card, '#1f0d10') : ''}</button>
     <div class="ccard-name">${esc(ME.customer.name || t('cl.guestname'))} · ${phonePretty(ME.customer.phone)}</div>
-    <div class="ccard-hint">${t('cl.cardhint')}</div></div>`;
+    <div class="ccard-hint">${t('cl.cardhint')}</div>
+    <div class="ccard-ver ${ME.cardVerified ? 'ok' : ''}">${t(ME.cardVerified ? 'cv.guest.ok' : 'cv.guest.todo', { p: CONFIG.club.maxBonusPercent })}</div></div>`;
 }
 function showCardFull() {
   const back = document.createElement('div');

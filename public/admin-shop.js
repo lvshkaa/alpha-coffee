@@ -299,10 +299,11 @@
         ${cart.length ? cart.map((l, i) => `<div class="ln"><span>${esc(l.name)}<small>${esc(vname(l))}</small></span><input type="number" min="1" max="${l.stock}" value="${l.qty}" data-qty="${i}" aria-label="${esc(tp('sa.s.qty'))}"><input class="pr" type="number" min="0" max="${l.price}" value="${l.unit}" data-unit="${i}" aria-label="${esc(tp('sa.p.price'))}"><button type="button" data-del="${i}" aria-label="×">×</button></div>`).join('') : `<p class="empty">${t('sa.sale.empty')}</p>`}
         <div class="clubbox"><span class="flabel">${t('sa.club.label')}</span>
           ${clubM ? `<div class="clubm"><div><b>${esc(clubM.name || t('sa.club.noname'))}</b> <span>${esc(clubM.phone)}</span>
-              <small>${t('sa.club.bal', { n: clubM.bonus })}${clubM.cardAt ? ' · ' + t('sa.club.since', { d: new Date(clubM.cardAt).toLocaleDateString() }) : ''} · ${clubM.byQr ? t('ct.byqr') : t('ct.byphone')}</small></div>
+              <small>${t('sa.club.bal', { n: clubM.bonus })}${clubM.cardAt ? ' · ' + t('sa.club.since', { d: new Date(clubM.cardAt).toLocaleDateString() }) : ''} · ${clubM.byQr ? t('ct.byqr') : t('ct.byphone')}${clubM.verified ? ' · ' + t('cv.short') : ''}</small></div>
               <button type="button" class="btn sec" data-clubx>${t('sa.club.remove')}</button></div>
             ${clubM.byQr ? (maxBon > 0 ? `<label class="usebon">${t('sa.club.use', { n: maxBon })}<input type="number" id="useBon" min="0" max="${maxBon}" value="${useBon || ''}" placeholder="0"><button type="button" class="btn sec" data-bonmax>${t('sa.club.max')}</button></label>` : `<small class="empty">${t(cart.length ? 'sa.club.nobon' : 'sa.club.addfirst')}</small>`)
-              : `<small class="empty">${t('sa.club.phoneonly')}</small>`}`
+              : `<small class="empty">${t('sa.club.phoneonly')}</small>`}
+            ${clubM.byQr && !clubM.verified ? `<div class="verbox"><small>${t('cv.hint')}</small><button type="button" class="btn sec sm" data-clubverify>${t('cv.btn')}</button></div>` : ''}`
           : `<div class="clubfind"><input id="clubCode" value="${esc(clubCode)}" placeholder="${esc(tp('ct.ph'))}" autocomplete="off"><button type="button" class="btn sec" data-clubfind>${t('ct.find')}</button></div>
             <small class="empty">${t('sa.club.hint', { p: cfg.shopCashbackPercent ?? 3, m: cfg.shopMaxBonusPercent ?? 30 })}</small>`}
           <p class="err" id="clubErr"></p></div>
@@ -337,6 +338,11 @@
       if (e.target.closest('[data-clubfind]')) return findClub();
       if (e.target.closest('[data-clubx]')) { clubM = null; clubCode = ''; useBon = 0; return sale(); }
       if (e.target.closest('[data-bonmax]')) { useBon = maxBon; return sale(); }
+      if (e.target.closest('[data-clubverify]')) {
+        if (!(await ask(tp('cv.q', { name: clubM.name || tp('sa.club.noname'), phone: clubM.phone }), { ok: tp('cv.btn') }))) return;
+        try { clubM = await post(API + '/club/verify', { code: clubM.ref }); say(tp('cv.done')); sale(); } catch (ex) { $('#clubErr').textContent = ex.message; }
+        return;
+      }
       if (e.target.closest('#saleGo')) {
         const btn = $('#saleGo'); btn.disabled = true;
         try {

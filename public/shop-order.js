@@ -13,6 +13,7 @@ function render(o) {
   const wa = I.whatsapp ? `https://wa.me/${encodeURIComponent(I.whatsapp)}?text=${encodeURIComponent(tp('so.wa', { n: o.number }))}` : '';
   const items = `<div class="list">${o.items.map(i => `<div class="row"><span>${i.qty} × ${esc(i.name)}<small>${esc([i.color, i.size].filter(Boolean).join(' · '))}</small></span><span>${fmt(i.unit * i.qty)}</span></div>`).join('')}
     <div class="row sum"><span>${t('cart.total')}</span><span>${fmt(o.total)}</span></div>
+    ${o.bonusUsed ? `<div class="row"><span>${t('shb.minus')}</span><span>−${fmt(o.bonusUsed)}</span></div><div class="row sum"><span>${t('shb.topay')}</span><span>${fmt(o.payable)}</span></div>` : ''}
     ${o.member && o.cashback ? `<div class="row club"><span>${t(o.cashbackDone ? 'so.club.done' : 'so.club.wait')}</span><span>+${o.cashback}</span></div>` : ''}</div>`;
   const back = `<a class="back" href="/shop.html">← ${t('so.back')}</a>`;
 
@@ -37,7 +38,7 @@ function render(o) {
     ${stage}${next}
     <p class="bye">${t(dl ? 'so.dl.bye' : 'so.pu.bye')}</p>
     ${wa ? `<a class="wabtn" href="${esc(wa)}" target="_blank" rel="noopener">${ic('message-circle')} ${t('so.wa.btn')}</a>` : ''}
-    <details class="items"><summary>${t('so.items', { n: o.items.reduce((s, i) => s + i.qty, 0) })} · ${fmt(o.total)}</summary>${items}</details>
+    <details class="items"><summary>${t('so.items', { n: o.items.reduce((s, i) => s + i.qty, 0) })} · ${fmt(o.payable ?? o.total)}</summary>${items}</details>
     ${back}`;
   if (window.icInit) icInit();
   return o.status === 'done';

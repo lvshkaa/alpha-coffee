@@ -240,6 +240,7 @@ function renderClubTill() {
     <label class="ctsum">${tp('ct.check')}<input id="ctCheck" type="number" inputmode="numeric" min="1" placeholder="0 ₸"></label>
     <div class="ctacts"><button type="button" class="main" id="ctEarn">${tp('ct.earn')}</button><button type="button" id="ctSpend" ${c.byQr && c.bonus > 0 ? '' : 'disabled'}>${tp('ct.spend')}</button></div>
     <p class="ctnote">${tp(c.byQr ? 'ct.note.qr' : 'ct.note.phone')}</p>
+    ${c.byQr ? (c.verified ? `<p class="ctver ok">${tp('cv.ok')}</p>` : `<div class="ctver"><p>${tp('cv.hint')}</p><button type="button" id="ctVerify">${tp('cv.btn')}</button></div>`) : ''}
     ${ME.role === 'manager' && c.byQr === false && c.hasCard ? `<button type="button" class="ctreset" id="ctReset">${tp('ct.reset')}</button>` : ''}`;
   const sum = () => Math.round(+$('#ctCheck').value || 0);
   $('#ctEarn').onclick = () => clubAct('earn', { check: sum() });
@@ -248,6 +249,10 @@ function renderClubTill() {
     const max = Math.min(c.bonus, Math.floor(check * 0.5)); // не больше половины чека, как в правилах клуба
     if (!(await ask(tp('ct.spendq', { n: ctNum(max), pay: ctNum(check - max) }), { ok: tp('ct.spend') }))) return;
     clubAct('spend', { check, amount: max });
+  };
+  const vf = $('#ctVerify'); if (vf) vf.onclick = async () => {
+    if (!(await ask(tp('cv.q', { name: c.name || tp('cl.guestname'), phone: c.phone }), { ok: tp('cv.btn') }))) return;
+    clubAct('verify', {});
   };
   const rs = $('#ctReset'); if (rs) rs.onclick = async () => {
     if (!(await ask(tp('ct.resetq'), { ok: tp('ct.reset'), danger: true }))) return;
@@ -260,7 +265,7 @@ async function clubAct(kind, extra) {
   const d = await r.json().catch(() => ({}));
   if (!r.ok) return say(d.error || 'Error');
   if (kind === 'reset') { CT = null; ctMsg = ''; $('#clubOut').innerHTML = `<div class="ctok">${esc(tp('ct.resetok'))}</div>`; return; }
-  ctMsg = kind === 'earn' ? tp('ct.earned', { n: ctNum(d.added) }) : tp('ct.spent', { n: ctNum(d.spent), pay: ctNum(d.toPay) });
+  ctMsg = kind === 'verify' ? tp('cv.done') : kind === 'earn' ? tp('ct.earned', { n: ctNum(d.added) }) : tp('ct.spent', { n: ctNum(d.spent), pay: ctNum(d.toPay) });
   CT = d; renderClubTill();
 }
 $('#clubFind').onsubmit = async e => {
