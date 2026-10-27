@@ -1,1 +1,6 @@
+# Файлы для сервера Linux всегда с окончаниями строк LF, даже если их правили на Windows
 *.sh text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+deploy/* text eol=lf
+render.yaml text eol=lf
