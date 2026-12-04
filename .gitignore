@@ -14,3 +14,4 @@ CLAUDE.md
 
 # настройки сервера: адрес для копий
 deploy/backup.env
+upload-to-github.bat
